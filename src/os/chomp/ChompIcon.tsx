@@ -12,7 +12,7 @@ export default function ChompIcon({ size, className }: { size: number; className
 }
 
 // On the desktop the folder is shut. Chomp looks out while the pointer or focus
-// is on it, blinking until it leaves, and now and then on his own.
+// is on it, blinking until it leaves, and never on his own.
 const OPEN = 27 // eyes and paws up, the first of two holds
 const HOLD = 32 // the second hold, after the blink; closing starts here
 const LAST = 54
@@ -30,16 +30,11 @@ export function ChompFolder() {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let step = 0
     let timer = 0
-    let idle = 0
     let over = false
     let focused = false
     const wanted = () => over || focused
     const show = (f: number) => {
       el.style.backgroundPosition = `${((f % 8) / 7) * 100}% ${(Math.floor(f / 8) / 6) * 100}%`
-    }
-    const rest = (ms: number) => {
-      window.clearTimeout(idle)
-      if (!still) idle = window.setTimeout(() => (document.hidden ? rest(ms) : play()), ms)
     }
     const next = () => {
       show(frameAt(step))
@@ -47,7 +42,6 @@ export function ChompFolder() {
         step = 0
         timer = 0
         if (wanted()) play()
-        else rest(24000)
         return
       }
       // Still being looked at: blink again rather than close.
@@ -57,7 +51,6 @@ export function ChompFolder() {
     }
     function play() {
       if (timer) return
-      window.clearTimeout(idle)
       step = 1
       next()
     }
@@ -86,10 +79,8 @@ export function ChompFolder() {
     icon.addEventListener('pointerleave', leave)
     icon.addEventListener('focus', focus)
     icon.addEventListener('blur', blur)
-    rest(3500)
     return () => {
       window.clearTimeout(timer)
-      window.clearTimeout(idle)
       icon.removeEventListener('pointerenter', enter)
       icon.removeEventListener('pointerleave', leave)
       icon.removeEventListener('focus', focus)

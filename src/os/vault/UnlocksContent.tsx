@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 import ScrollArea from '../ScrollArea'
-import { finish, lookInfo, standing, useHolderState, type FinishId } from './holder'
-import { LADDER, NO_ACTIVITY, TRACKS, stretch, type Look, type Track } from './ladder'
+import { finish, fmt, lookInfo, standing, useHolderState, type FinishId } from './holder'
+import { TRACKS, type Look, type Track } from './ladder'
 
-// Every activity as one line, filling towards the card looks it unlocks. The
-// name goes to the activity; a look goes to the Card tab and is tried on.
+// Every look there is to unlock, by how it is earned. A picture goes to the Card
+// tab and is tried on; the words under it go to the activity.
 
 // The backgrounds and effects in miniature. Finishes use their own frame.
 const PAINT: Partial<Record<Look, string>> = {
@@ -26,55 +26,58 @@ function Swatch({ id }: { id: Look }) {
   return <span className="vu-swatch" data-kind={kind} style={{ '--paint': kind === 'Finish' ? finish(id as FinishId).frame : PAINT[id] } as CSSProperties} aria-hidden="true" />
 }
 
+// The looks earned by unlocking others come last.
+const GROUPS: { name: string; items: { look: Look; go: Track['go'] | null }[] }[] = [
+  ...TRACKS.map((g) => ({ name: g.name, items: g.tracks.flatMap((t) => t.looks.map((look) => ({ look, go: t.go }))) })),
+  { name: 'Collect them all', items: [{ look: 'obsidian', go: null }, { look: 'horizon', go: null }] },
+]
+const ALL = GROUPS.flatMap((g) => g.items)
+
 export default function UnlocksContent({ onTry, onGo }: { onTry: (id: Look) => void; onGo: (go: Track['go']) => void }) {
   const s = useHolderState()
   const st = standing(s)
-  const facts = { ...(s.activity ?? NO_ACTIVITY), holder: st.holder, days: st.days, xbg: st.xbg, gate: st.gate }
-  const last = st.looks.obsidian
-
-  const node = (id: Look) => (
-    <button key={id} type="button" className={`vu-look${st.looks[id].owned ? ' is-owned' : ''}`} aria-label={`${lookInfo(id).label}. ${st.looks[id].how}. ${st.looks[id].owned ? 'Unlocked' : st.looks[id].said}. See it on your card`} onClick={() => onTry(id)}>
-      <Swatch id={id} />
-      <span className="vu-look-text">
-        <span className="vu-look-name">{lookInfo(id).name}</span>
-        <span className="vu-look-tag">{st.looks[id].owned ? 'Unlocked' : LADDER[id]!.tag}</span>
-      </span>
-    </button>
-  )
-
   return (
     <ScrollArea className="vu" role="region" aria-label="Unlocks">
       <div className="vu-top">
-        <div className="vu-top-text">
-          <h2 className="vq-title">{last.owned ? 'Obsidian unlocked' : `${last.have} of ${last.need} looks to Obsidian`}</h2>
-          <p className="vq-blurb">Everything you do here fills a line. Each look at the end is yours to wear.</p>
-        </div>
-        <div className="vu-top-looks">
-          {node('obsidian')}
-          {node('horizon')}
-        </div>
+        <h2 className="vq-title">Unlocks</h2>
+        <span className="vu-count">
+          {ALL.filter((i) => st.looks[i.look].owned).length} of {ALL.length}
+        </span>
       </div>
-      {TRACKS.map((g) => (
-        <section key={g.name} className="vu-group" aria-label={g.name}>
-          <p className="vv-k">{g.name}</p>
-          {g.tracks.map((t) => (
-            <div key={t.id} className="vu-track">
-              <button type="button" className="vu-track-name" onClick={() => onGo(t.go)}>
-                <span>{t.name}</span>
-                <span className="vu-track-now">{t.now(facts)}</span>
-              </button>
-              <div className="vu-line" style={{ '--n': t.looks.length } as CSSProperties}>
-                {t.looks.map((id, i) => (
-                  <div key={id} className="vu-stop">
-                    <span className="vq-bar" aria-hidden="true">
-                      <span style={{ width: `${stretch(t, i, st.looks) * 100}%` }} />
+      {GROUPS.map((g) => (
+        <section key={g.name} aria-label={g.name}>
+          <h3 className="vu-group">{g.name}</h3>
+          <ul className="vu-grid">
+            {g.items.map(({ look, go }) => {
+              const r = st.looks[look]
+              const { label } = lookInfo(look)
+              const text = (
+                <>
+                  <span className="vu-name">{label}</span>
+                  <span className="vu-how">{r.owned ? 'Unlocked' : r.how}</span>
+                </>
+              )
+              return (
+                <li key={look} className={`vu-item${r.owned ? ' is-owned' : ''}`}>
+                  <button type="button" className="vu-try" aria-label={`${r.owned ? 'Wear' : 'Try'} ${label} on your card`} onClick={() => onTry(look)}>
+                    <Swatch id={look} />
+                  </button>
+                  {go && !r.owned ? (
+                    <button type="button" className="vu-text" onClick={() => onGo(go)}>
+                      {text}
+                    </button>
+                  ) : (
+                    <span className="vu-text">{text}</span>
+                  )}
+                  {r.owned || !r.have ? null : (
+                    <span className="vq-bar" role="img" aria-label={`${fmt(r.have)} of ${fmt(r.need)}`}>
+                      <span style={{ width: `${Math.min(1, r.have / r.need) * 100}%` }} />
                     </span>
-                    {node(id)}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         </section>
       ))}
     </ScrollArea>

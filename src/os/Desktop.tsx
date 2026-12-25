@@ -44,7 +44,6 @@ import OsWindow, { type OsWindowOrigin } from './OsWindow'
 import XbgWidget from './XbgWidget'
 import ChompRun from './ChompRun'
 import ChompIcon, { ChompFace } from './chomp/ChompIcon'
-import DropContent from './vault/DropContent'
 import { clearBack, startAccount, useAccount } from './fanbase/account'
 import Forge from './vault/Forge'
 import SeasonContent from './vault/SeasonContent'
@@ -84,7 +83,7 @@ const ICONS: {
 }[] = [
   { kind: 'docs', label: 'Clients', position: { left: 82, top: CLIENTS_TOP } },
   // Above Clients, in the column the Messages window leaves free.
-  { kind: 'chomp', label: 'chomp_run.exe', position: { left: 82, top: `${CLIENTS_TOP} - 154px` } },
+  { kind: 'chomp', label: 'do_not_delete', position: { left: 82, top: `${CLIENTS_TOP} - 154px` } },
   {
     kind: 'readme',
     label: 'about_us.txt',
@@ -129,7 +128,7 @@ const NAMES: Record<string, string> = {
   docs: 'Clients',
   secret: '.secret',
   vault: 'Vault',
-  chomp: 'chomp_run.exe',
+  chomp: 'do_not_delete',
 }
 
 async function copyText(text: string) {
@@ -154,7 +153,7 @@ const WINDOW_META: Record<DesktopItemKind, { title: string; width: number; top?:
   docs: { title: 'Clients', width: 760, top: 120 },
   changelog: { title: 'Changelog', width: 560 },
   secret: { title: '.secret', width: 420, top: 260 },
-  chomp: { title: 'chomp_run.exe', width: 752, top: 170 },
+  chomp: { title: 'Chomp Run', width: 752, top: 170 },
 }
 
 // Where a window grows from: its dock tile, or its desktop icon.
@@ -179,6 +178,18 @@ function originOf(id: WinId): OsWindowOrigin {
   if (!el) return null
   const r = el.getBoundingClientRect()
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+}
+
+// Whether this person has said "skip for now" to making a card.
+const SKIPPED = 'xborg-os-card-skipped'
+function skippedCard(userId: string, now?: boolean): boolean {
+  try {
+    if (now) window.localStorage.setItem(SKIPPED, userId)
+    if (now === false) window.localStorage.removeItem(SKIPPED)
+    return window.localStorage.getItem(SKIPPED) === userId
+  } catch {
+    return false
+  }
 }
 
 export default function Desktop({
@@ -260,7 +271,6 @@ export default function Desktop({
   function questGo(go: QuestGo) {
     if (go === 'vault') openVault({ tab: 'card' })
     else if (go === 'season') openVault({ tab: 'season' })
-    else if (go === 'drop') openVault({ tab: 'drops' })
     else if (go === 'forge') setForge({ replay: Boolean(holder.card) })
     else if (go === 'mission') setMission(true)
     else if (go === 'ask') {
@@ -272,7 +282,7 @@ export default function Desktop({
   // Each Vault tab counts as opening it, for the quests that ask for one.
   const vaultOpen = windows.some((w) => w.id === 'vault')
   useEffect(() => {
-    if (vaultOpen) track(vaultTab === 'drops' ? 'open:drop' : `open:${vaultTab}`)
+    if (vaultOpen) track(`open:${vaultTab}`)
   }, [vaultOpen, vaultTab])
 
   useEffect(() => {
@@ -384,6 +394,16 @@ export default function Desktop({
     clearBack()
   }, [booted, account.back, account.status])
 
+  // Signing in for the first time goes straight on to making a card. Skipped, it
+  // does not ask again. Never when the account could not say whether there is
+  // one already, so a saved card is not made over.
+  const newcomer = account.status === 'in' && account.cardRead && !holder.card ? (account.me?.userId ?? '') : ''
+  useEffect(() => {
+    if (!booted || !newcomer || skippedCard(newcomer)) return
+    const t = window.setTimeout(() => setForge((f) => f ?? { replay: false }), 500)
+    return () => window.clearTimeout(t)
+  }, [booted, newcomer])
+
   // ?open=propr (from Copy Link) opens that window once the desktop is up.
   useEffect(() => {
     if (!booted) return
@@ -392,7 +412,7 @@ export default function Desktop({
     if (new URLSearchParams(window.location.search).get('forge') === '1') setForge({ replay: false })
     if (!id) return
     if (id === 'secret') setShowHidden(true)
-    const tab = ({ quests: 'quests', unlocks: 'unlocks', season: 'season', drop: 'drops' } as Record<string, VaultTab>)[want?.toLowerCase() ?? '']
+    const tab = ({ quests: 'quests', unlocks: 'unlocks', season: 'season', drop: 'unlocks' } as Record<string, VaultTab>)[want?.toLowerCase() ?? '']
     if (tab) setVaultTab(tab)
     openWindow(id)
   }, [booted])
@@ -403,6 +423,7 @@ export default function Desktop({
       if (!e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'r') return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      skippedCard('', false)
       resetHolder()
       resetQuests()
       setForge(null)
@@ -738,7 +759,7 @@ export default function Desktop({
                   setVaultTab(t)
                 }}
               />
-              <span className="os-demo-badge">Sample data</span>
+              {vaultTab === 'card' || vaultTab === 'unlocks' ? null : <span className="os-demo-badge">Sample data</span>}
             </>
           }
         >
@@ -757,8 +778,6 @@ export default function Desktop({
               <UnlocksContent onTry={showLook} onGo={trackGo} />
             ) : vaultTab === 'season' ? (
               <SeasonContent onVault={() => setVaultTab('card')} />
-            ) : vaultTab === 'drops' ? (
-              <DropContent onStamp={() => openVault({ back: true, pressed: 'propr' })} onVault={() => setVaultTab('card')} />
             ) : (
               <QuestsContent key={`${questStart}${questN}`} start={questStart} onGo={questGo} />
             )}
@@ -990,7 +1009,10 @@ export default function Desktop({
           key={forge.replay ? 'replay' : 'make'}
           replay={forge.replay}
           onLand={() => openVault({ arrive: true })}
-          onClose={() => setForge(null)}
+          onClose={() => {
+            if (newcomer) skippedCard(newcomer, true)
+            setForge(null)
+          }}
         />
       ) : null}
 

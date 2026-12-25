@@ -26,6 +26,8 @@ export type Account = {
   me: Me | null
   members: number | null
   quests: LiveQuest[] | null
+  // Whether the account said if there is a saved card (it can be down).
+  cardRead: boolean
   // Signing in or loading failed, said plainly.
   error: string | null
   // Where a finished sign in should take you.
@@ -33,7 +35,7 @@ export type Account = {
 }
 
 const id = encodeURIComponent(COMMUNITY)
-let state: Account = { status: hasSession() ? 'loading' : 'out', returning: hasSession(), me: null, members: null, quests: null, error: null, back: null }
+let state: Account = { status: hasSession() ? 'loading' : 'out', returning: hasSession(), me: null, members: null, quests: null, cardRead: false, error: null, back: null }
 const listeners = new Set<() => void>()
 function set(next: Partial<Account>) {
   state = { ...state, ...next }
@@ -152,7 +154,7 @@ export async function refreshAccount() {
       saveProgressSoon()
       // A card made before cards were kept on the account goes up now.
       saveSoon()
-      set({ me, status: 'in', error: null })
+      set({ me, status: 'in', cardRead: row !== undefined, error: null })
     } catch {
       if (mine !== run) return
       if (hasSession()) set({ status: state.me ? 'in' : 'out', error: 'Could not reach FanBase. Try again in a moment.' })

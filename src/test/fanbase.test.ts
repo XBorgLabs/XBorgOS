@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { shortHandle, toQuest } from '../os/fanbase/account'
 import { takeCallback } from '../os/fanbase/client'
 import { newQuests } from '../os/fanbase/fresh'
-import { attachAccount, cardFingerprint, chooseBackground, holderNow, reportActivity } from '../os/vault/holder'
+import { attachAccount, cardFingerprint, chooseBackground, detachAccount, forgeCard, holderNow, reportActivity } from '../os/vault/holder'
 import { openQuesting, track, visit } from '../os/vault/quests'
 // @ts-expect-error plain JavaScript, run by Vercel
 import { readLook } from '../../api/card.js'
@@ -96,6 +96,17 @@ describe('the saved card', () => {
     chooseBackground('warp')
     attachAccount('u-new', 'sam', null, row)
     expect(holderNow().card!.background).toBe('warp')
+  })
+  it('made before signing in comes along, but never over a card they already have', () => {
+    detachAccount()
+    forgeCard({ handle: 'early', provider: 'google', holder: false, background: 'mist' })
+    attachAccount('u-first', 'x', null, null)
+    expect(holderNow()).toMatchObject({ owner: 'u-first', card: { handle: 'early' } })
+    detachAccount()
+    expect(holderNow().card).toBeNull()
+    forgeCard({ handle: 'other', provider: 'google', holder: false, background: 'mist' })
+    attachAccount('u-second', 'x', null, row)
+    expect(holderNow().card!.handle).toBe('sam')
   })
   it('refuses a look that is not ours', () => {
     const look = { handle: 'sam', finish: 'gold', background: 'plume', effect: 'crt' }

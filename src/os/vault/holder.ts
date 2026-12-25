@@ -317,7 +317,7 @@ export function standing(s: HolderState): Standing {
         ['Discord', SAMPLE.role],
         ['Wallet', SAMPLE.wallet],
       ]
-  return { facts: { since, number: s.card?.memberNo ? String(s.card.memberNo).padStart(4, '0') : (live?.number ?? SAMPLE.number), rows }, holder, days, xbg: holder ? xbg : 0, weeks, stakedWeeks, gate, gateProgress, daysToGate, looks }
+  return { facts: { since, number: s.card?.memberNo ? String(s.card.memberNo).padStart(4, '0') : (live?.number ?? (holder ? SAMPLE.number : '0000')), rows }, holder, days, xbg: holder ? xbg : 0, weeks, stakedWeeks, gate, gateProgress, daysToGate, looks }
 }
 
 // The quest layer reports here whenever its counts move.
@@ -373,6 +373,8 @@ export function cardSaved(print: string, row: SavedCard) {
 export function attachAccount(userId: string, handle: string, held: LiveFacts | null, row?: SavedCard | null) {
   // A real card made before cards had owners belongs to whoever is signed in.
   if (!state.owner && state.card?.live) set({ owner: userId })
+  // So does one made on a first visit, unless they have a card already.
+  else if (!state.owner && state.card && !state.card.holder && !row && !state.shelf?.[userId]?.card) set({ owner: userId })
   swapTo(userId)
   const unsaved = state.card?.saved !== undefined && state.card.saved !== cardFingerprint(state)
   if (row) {

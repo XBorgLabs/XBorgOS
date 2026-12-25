@@ -84,29 +84,36 @@ export default function Notch({ paused, onGo, onQuests, onCommunity }: { paused:
 
   useEffect(() => visit(), [])
 
-  // One moment at a time, only while the notch is at rest and nothing covers it.
+  // One moment at a time. It opens for the first, only while the notch is at
+  // rest and nothing covers it, and stays open until the last has been said.
+  const queue = useRef(moments)
+  queue.current = moments
+  const covered = useRef(paused)
+  covered.current = paused
+  const say = useCallback((m: Moment) => {
+    setCurrent(m)
+    setMode('moment')
+    if (m.kind === 'secret') questSound.secret()
+    else if (m.kind === 'missed') questSound.notch(false)
+    else if (m.kind !== 'streak') questSound.done()
+  }, [])
   useEffect(() => {
     if (current || mode !== 'rest' || paused || !moments.length) return
-    const t = window.setTimeout(() => {
-      const m = moments[0]
-      setCurrent(m)
-      setMode('moment')
-      if (m.kind === 'secret') questSound.secret()
-      else if (m.kind === 'missed') questSound.notch(false)
-      else if (m.kind !== 'streak') questSound.done()
-    }, 380)
+    const t = window.setTimeout(() => say(moments[0]), 380)
     return () => window.clearTimeout(t)
-  }, [current, mode, paused, moments])
+  }, [current, mode, paused, moments, say])
 
   useEffect(() => {
     if (!current) return
     const t = window.setTimeout(() => {
+      const next = queue.current.find((m) => m.id !== current.id)
       takeMoments([current.id])
+      if (next && !covered.current) return say(next)
       setCurrent(null)
       setMode((m) => (m === 'moment' ? 'rest' : m))
     }, current.kind === 'done' || current.kind === 'level' ? 2600 : 3000)
     return () => window.clearTimeout(t)
-  }, [current])
+  }, [current, say])
 
   // After any moment, and never while something covers the notch.
   useEffect(() => {

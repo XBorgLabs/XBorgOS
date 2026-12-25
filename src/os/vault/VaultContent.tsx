@@ -21,14 +21,13 @@ import { track } from './quests'
 // tries it on: only the card here changes, nothing is worn or saved. Before a card is made it shows the graphite blank. The quest
 // log is the Vault's first tab, the card its second.
 
-export type VaultTab = 'quests' | 'unlocks' | 'season' | 'drops' | 'card'
+export type VaultTab = 'quests' | 'unlocks' | 'season' | 'card'
 // Quests first: the Vault opens on them. Season 20 and the launch drops live
 // here too, so nothing about holding opens a window of its own.
 const TABS: { id: VaultTab; label: string }[] = [
   { id: 'quests', label: 'Quests' },
   { id: 'unlocks', label: 'Unlocks' },
   { id: 'season', label: 'Season 20' },
-  { id: 'drops', label: 'Drops' },
   { id: 'card', label: 'Card' },
 ]
 

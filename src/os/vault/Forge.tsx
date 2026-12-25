@@ -9,7 +9,6 @@ import HolderCard from './HolderCard'
 import { forgeSound, setSoundEnabled, stopForgeSound, useSoundEnabled } from './forgeSound'
 import {
   BACKGROUNDS,
-  SAMPLE,
   finish,
   forgeCard,
   fmt,
@@ -26,10 +25,8 @@ import {
 //
 // It opens like the OS booting: the screen goes black, the holder record's
 // lines tick in, a hairline draws and the stage opens. Beside a graphite
-// blank, three steps: sign in with FanBase (the handle lands on the plate as
-// it types), prove a wallet with one signature (the weeks held arrive on the
-// blank as particles while it reads), and pick a first background from the
-// ones already owned. Then the forge: the frame is cut in the holder's
+// blank, one step once signed in: a name, filled in from the account, and a background. Someone with a
+// card already comes here to link a wallet instead. Then the forge: the frame is cut in the holder's
 // material, light floods up the card and the weeks come back in date order,
 // the number is pressed in digit by digit, the numbers land and it seals.
 // The card then drops into the Vault. About five seconds, skippable (Skip,
@@ -38,7 +35,7 @@ import {
 // again on the card already made.
 
 type Phase = 'boot' | 'steps' | 'forging' | 'landing'
-type Step = 1 | 2 | 3
+type Step = 1 | 2
 type Wallet = 'idle' | 'signing' | 'reading' | 'proven'
 
 const LAND_MS = 620
@@ -73,22 +70,20 @@ export default function Forge({ replay, onLand, onClose }: { replay: boolean; on
   const root = useRef<HTMLDivElement>(null)
   const fieldLive = useRef<FieldLive>({ reveal: 0, wash: 1, flash: 0 })
   const [phase, setPhase] = useState<Phase>('boot')
-  const [step, setStep] = useState<Step>(1)
-  const [provider, setProvider] = useState<Provider | null>(replay ? (s.card?.provider ?? null) : null)
-  const [handle, setHandle] = useState(replay ? (s.card?.handle ?? '') : '')
+  const [step] = useState<Step>(!replay && s.card ? 2 : 1)
+  const [provider, setProvider] = useState<Provider | null>(s.card?.provider ?? null)
+  const [handle, setHandle] = useState(s.card?.handle ?? '')
   const [wallet, setWallet] = useState<Wallet>(replay ? 'proven' : 'idle')
-  const [holder, setHolder] = useState(replay ? Boolean(s.card?.holder) : true)
-  const [background, setBackground] = useState<BackgroundId>(replay ? (s.card?.background ?? 'chrome') : 'chrome')
+  const [holder, setHolder] = useState(replay ? Boolean(s.card?.holder) : false)
+  const [background, setBackground] = useState<BackgroundId>(s.card?.background ?? 'neural')
   const [caption, setCaption] = useState('')
   const sound = useSoundEnabled()
-  // Someone really signed in, unless they chose to look around with the
-  // sample card. Their card uses only what is really known about them.
+  // Their card uses only what is really known about them.
   const account = useAccount()
-  const [sample, setSample] = useState(false)
   const guest = useGuest()
   const [trouble, setTrouble] = useState('')
   const [live, setLive] = useState<LiveFacts | undefined>(replay ? s.card?.live : undefined)
-  const me = replay || sample ? null : account.me
+  const me = replay ? null : account.me
   useEffect(() => {
     if (!me || phase !== 'steps') return
     setProvider((p) => p ?? 'google')
@@ -101,7 +96,6 @@ export default function Forge({ replay, onLand, onClose }: { replay: boolean; on
       setWallet('proven')
     }
   }, [me, phase])
-  const weeksText = useRef<HTMLSpanElement>(null)
   const firstField = useRef<HTMLElement | null>(null)
 
   // What the card would show for this person, before it is made.
@@ -145,25 +139,6 @@ export default function Forge({ replay, onLand, onClose }: { replay: boolean; on
     if (phase === 'steps') window.setTimeout(() => (firstField.current ?? root.current?.querySelector<HTMLElement>('.os-signin button'))?.focus({ preventScroll: true }), 50)
   }, [phase])
 
-  // ---------- Step 1: the handle types itself onto the plate ----------
-  function signIn(p: Provider) {
-    setSample(true)
-    setProvider(p)
-    forgeSound.tick()
-    if (reduce) {
-      setHandle(SAMPLE.handle)
-      return
-    }
-    let i = 0
-    setHandle('')
-    const tick = () => {
-      i++
-      setHandle(SAMPLE.handle.slice(0, i))
-      if (i < SAMPLE.handle.length) window.setTimeout(tick, 45)
-    }
-    window.setTimeout(tick, 220)
-  }
-
   // ---------- Step 2: one signature, then the weeks arrive ----------
   async function realSign(picked?: Found) {
     if (!me) return
@@ -194,55 +169,19 @@ export default function Forge({ replay, onLand, onClose }: { replay: boolean; on
     }
   }
 
-  function sign(picked?: Found) {
-    if (me) return void realSign(picked)
-    setWallet('signing')
-    fieldLive.current.reveal = 0
-    window.setTimeout(
-      () => {
-        setWallet('reading')
-        const total = preview.weeks
-        if (reduce) {
-          fieldLive.current.reveal = 1
-          setWallet('proven')
-          return
-        }
-        const start = performance.now()
-        const DUR = 1900
-        const run = () => {
-          const e = clamp01((performance.now() - start) / DUR)
-          fieldLive.current.reveal = outCubic(e)
-          if (weeksText.current) weeksText.current.textContent = fmt(Math.round(outCubic(e) * total))
-          if (e < 1) requestAnimationFrame(run)
-          else setWallet('proven')
-        }
-        requestAnimationFrame(run)
-      },
-      reduce ? 0 : 900,
-    )
-  }
-
-  function noXbg() {
-    setHolder(false)
-    setWallet('idle')
-    fieldLive.current.reveal = 0
-    setBackground('mist')
-    startForge(false)
-  }
-
   // ---------- The forge ----------
   const raf = useRef(0)
   const skipRef = useRef<() => void>(() => {})
 
   const startForge = useCallback(
     (asHolder: boolean = holder) => {
-      if (!replay) forgeCard({ handle: handle || SAMPLE.handle, provider: provider ?? 'discord', holder: asHolder, background: asHolder ? background : 'mist', live: asHolder ? live : undefined })
+      if (!replay) forgeCard({ handle, provider: provider ?? 'discord', holder: asHolder, background, live: asHolder ? live : undefined })
       setPhase('forging')
       fieldLive.current = { reveal: 0, wash: 0, flash: 0 }
       const reels = () => Array.from(root.current?.querySelectorAll<HTMLElement>('.hc-front .hc-strip') ?? [])
       const labels = asHolder
-        ? [`Cutting the frame in ${finish(tier).name}`, `Your ${fmt(preview.weeks)} weeks, oldest first`, `Pressing No. ${(live?.number ?? (replay ? preview.facts.number : SAMPLE.number))}`, 'Sealed']
-        : ['Cutting the frame in Graphite', 'An empty field, ready for your weeks', `Pressing No. ${(live?.number ?? (replay ? preview.facts.number : SAMPLE.number))}`, 'Sealed']
+        ? [`Cutting the frame in ${finish(tier).name}`, `Your ${fmt(preview.weeks)} weeks, oldest first`, `Pressing No. ${(live?.number ?? preview.facts.number)}`, 'Sealed']
+        : ['Cutting the frame in Graphite', 'Lighting the glass', 'Pressing your name', 'Sealed']
       let said = ''
       const say = (text: string) => {
         if (text !== said) {
@@ -365,7 +304,7 @@ export default function Forge({ replay, onLand, onClose }: { replay: boolean; on
         <ol className="vforge-lines">
           <li>
             <span>Holder record</span>
-            <span>{replay ? `No. ${(live?.number ?? (replay ? preview.facts.number : SAMPLE.number))}` : 'new'}</span>
+            <span>{replay ? `No. ${(live?.number ?? preview.facts.number)}` : 'new'}</span>
           </li>
           <li>
             <span>FanBase identity</span>
@@ -401,130 +340,99 @@ export default function Forge({ replay, onLand, onClose }: { replay: boolean; on
         </div>
 
         <div className="vforge-steps" aria-hidden={forging}>
-          <ol className="vforge-index" aria-label="Steps">
-            {['Sign in', 'Prove a wallet', 'Pick a background'].map((label, i) => (
-              <li key={label} className={step === i + 1 ? 'is-on' : step > i + 1 ? 'is-done' : undefined}>
-                <span>0{i + 1}</span>
-                {label}
-              </li>
-            ))}
-          </ol>
-
-          {step === 1 ? (
+          {step === 1 && !me && !replay ? (
             <section className="vforge-step" aria-label="Sign in">
-              <h2 className="vforge-title">Sign in with FanBase</h2>
-              {me ? (
-                <p className="vforge-note">
-                  Signed in as {me.handle}. {me.held ? `Your wallet is connected, ${me.held.wallet}.` : `Level ${me.level} in the XBorg community.`}
-                </p>
-              ) : (
-                <div className="vforge-signin">
-                  <SignIn to="forge" />
-                </div>
-              )}
-              {provider ? (
-                <label className="vforge-field">
-                  <span>Handle on your card</span>
-                  <input value={handle} maxLength={18} spellCheck={false} onChange={(e) => setHandle(e.target.value.replace(/[^\w.]/g, '').toLowerCase())} />
-                </label>
-              ) : null}
-              <div className="vforge-foot">
-                {me || provider ? (
-                  <span />
-                ) : (
-                  <button type="button" className="vv-ghost" onClick={() => signIn('discord')}>
-                    Try a sample card
-                  </button>
-                )}
-                {/* Signed out, the one button to press is the way in above. */}
-                {provider ? (
-                  <button type="button" className="vv-primary" disabled={!handle} onClick={() => setStep(me?.held ? 3 : 2)}>
-                    Continue
-                  </button>
-                ) : null}
+              <h2 className="vforge-title">Sign in to make your card</h2>
+              <div className="vforge-signin">
+                <SignIn to="forge" />
               </div>
             </section>
           ) : null}
 
+          {step === 1 && (me || replay) ? (
+            <form
+              className="vforge-step"
+              aria-label="Make your card"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (handle) startForge()
+              }}
+            >
+              <h2 className="vforge-title">Make your card</h2>
+              <label className="vforge-field">
+                <span>Your name</span>
+                <input
+                  ref={(el) => void (firstField.current = el)}
+                  value={handle}
+                  maxLength={18}
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  placeholder="username"
+                  onChange={(e) => setHandle(e.target.value.replace(/[^\w.]/g, '').toLowerCase())}
+                />
+              </label>
+              <div className="vforge-field">
+                <span id="vforge-bg">Background</span>
+                <div className="vv-pills" role="radiogroup" aria-labelledby="vforge-bg">
+                  {owned.map((b) => (
+                    <button key={b.id} type="button" role="radio" aria-checked={background === b.id} className={`vv-pill${background === b.id ? ' is-on' : ''}`} onClick={() => setBackground(b.id)}>
+                      {b.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="vforge-foot">
+                <button type="button" className="vv-ghost" onClick={onClose}>
+                  Skip for now
+                </button>
+                <button type="submit" className="vv-primary" disabled={!handle}>
+                  Make my card
+                </button>
+              </div>
+            </form>
+          ) : null}
+
           {step === 2 ? (
             <section className="vforge-step" aria-label="Prove a wallet">
-              <h2 className="vforge-title">Prove a wallet</h2>
-              <p className="vforge-note">One signature. Nothing is sent or spent.</p>
+              <h2 className="vforge-title">Link your wallet</h2>
+              <p className="vforge-note">{me ? 'One signature. Nothing is sent or spent.' : 'Sign in first, so it stays on your account.'}</p>
               {trouble ? <p className="vforge-note" role="alert">{trouble}</p> : null}
               <div className="vforge-wallet" aria-live="polite">
                 {wallet === 'idle' ? (
-                  me && !guest ? (
-                    <WalletButton label="Sign with your wallet" busy={false} className="vv-primary" onPick={sign} onNone={setTrouble} />
-                  ) : (
-                    <button type="button" className="vv-primary" onClick={() => sign()}>
-                      {me && guest ? `Sign with ${shortAddress(guest.address)}` : 'Sign with your wallet'}
+                  !me ? (
+                    <SignIn to="forge" />
+                  ) : guest ? (
+                    <button type="button" className="vv-primary" onClick={() => void realSign()}>
+                      Sign with {shortAddress(guest.address)}
                     </button>
+                  ) : (
+                    <WalletButton label="Sign with your wallet" busy={false} className="vv-primary" onPick={realSign} onNone={setTrouble} />
                   )
                 ) : wallet === 'signing' ? (
                   <p className="vforge-status">Waiting for your signature</p>
                 ) : (
                   <p className="vforge-status">
-                    <span className="vforge-addr">{live?.wallet ?? SAMPLE.wallet}</span>
-                    {live ? (
-                      <span>{live.xbg === null ? 'Linked. The balance could not be read' : `Linked. ${fmt(live.xbg)} XBG${live.stake ? `, ${fmt(live.stake.amount)} of it staked` : ''}`}</span>
-                    ) : (
-                    <span>
-                      <span ref={weeksText}>{wallet === 'proven' ? fmt(preview.weeks) : '0'}</span> weeks held
-                      {wallet === 'proven' ? `, ${preview.stakedWeeks} staked` : ''}
-                    </span>
-                    )}
+                    <span className="vforge-addr">{live?.wallet}</span>
+                    {live ? <span>{live.xbg === null ? 'Linked. The balance could not be read' : `Linked. ${fmt(live.xbg)} XBG${live.stake ? `, ${fmt(live.stake.amount)} of it staked` : ''}`}</span> : null}
                   </p>
                 )}
               </div>
               <div className="vforge-foot">
                 {wallet === 'idle' ? (
-                  <button type="button" className="vv-ghost" onClick={noXbg}>
-                    I don't hold XBG yet
+                  <button type="button" className="vv-ghost" onClick={onClose}>
+                    Not now
                   </button>
                 ) : (
                   <span />
                 )}
-                <button type="button" className="vv-primary" disabled={wallet !== 'proven'} onClick={() => setStep(3)}>
-                  Continue
+                <button type="button" className="vv-primary" disabled={wallet !== 'proven'} onClick={() => startForge()}>
+                  Update my card
                 </button>
               </div>
             </section>
           ) : null}
 
-          {step === 3 ? (
-            <section className="vforge-step" aria-label="Pick a background">
-              <h2 className="vforge-title">Pick a background</h2>
-              <p className="vforge-note">Start with one of these. Streaks, Chomp Run and holding unlock the rest.</p>
-              <div className="vforge-bgs" role="radiogroup" aria-label="Background">
-                {BACKGROUNDS.map((b) => {
-                  const has = owned.includes(b)
-                  return (
-                    <button
-                      key={b.id}
-                      ref={b.id === owned[0]?.id ? (el) => void (firstField.current = el) : undefined}
-                      type="button"
-                      role="radio"
-                      aria-checked={background === b.id}
-                      disabled={!has}
-                      className={`vforge-bg${background === b.id ? ' is-on' : ''}${has ? '' : ' is-locked'}`}
-                      onClick={() => setBackground(b.id)}
-                    >
-                      <span className="vforge-bg-name">{b.name}</span>
-                      <span className="vforge-bg-from">{has ? 'Ready' : preview.looks[b.id].tag}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="vforge-foot">
-                <button type="button" className="vv-ghost" onClick={() => setStep(2)}>
-                  Back
-                </button>
-                <button type="button" className="vv-primary" onClick={() => startForge()}>
-                  Forge the card
-                </button>
-              </div>
-            </section>
-          ) : null}
         </div>
       </div>
 

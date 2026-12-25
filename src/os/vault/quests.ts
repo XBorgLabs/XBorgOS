@@ -21,7 +21,7 @@ import { SEASON, holderSnapshot, lookInfo, reportActivity, standing, subscribeHo
 // split, and the community admin resolves it. State lives in localStorage;
 // Shift+R resets it with the holder demo.
 
-export type QuestGo = 'vault' | 'forge' | 'ask' | 'season' | 'mission' | 'prefs' | 'docs' | 'drop' | 'propr' | 'fanbase' | 'trigr' | 'chomp'
+export type QuestGo = 'vault' | 'forge' | 'ask' | 'season' | 'mission' | 'prefs' | 'docs' | 'propr' | 'fanbase' | 'trigr' | 'chomp'
 export type ChapterId = 'today' | 'calls' | 'first' | 'chomp' | 'studio' | 'holding' | 'explorer' | 'season'
 
 type Ctx = { h: HolderState; st: Standing; seen: Set<string>; streak: number; best: number }
@@ -52,7 +52,7 @@ export const CHAPTERS: { id: ChapterId; name: string; blurb: string }[] = [
   { id: 'calls', name: 'Predictions', blurb: 'One call a day, and a few that run until launch. Three right calls unlock the Signal finish. A wrong one costs nothing.' },
   { id: 'first', name: 'First steps', blurb: 'Set up once, then it runs on its own.' },
   { id: 'chomp', name: 'Chomp Run', blurb: 'Your best run counts, however many it takes. The file is on the desktop.' },
-  { id: 'studio', name: 'The studio', blurb: 'Look in on what XBorg builds. Each launch presses its stamp onto your card.' },
+  { id: 'studio', name: 'The studio', blurb: 'Look in on what XBorg builds.' },
   { id: 'holding', name: 'Holding', blurb: 'Fills from days held and staked. Nothing to press.' },
   { id: 'explorer', name: 'Explorer', blurb: 'Secrets hidden in the desktop. Five unlock the Swirl background, all nine the Glitch effect.' },
   { id: 'season', name: 'Season 20', blurb: `Thirty gates over the season, one for every ${SEASON.daysPerGate} days held.` },
@@ -97,8 +97,6 @@ export const QUESTS: Quest[] = [
   { id: 'see-propr', chapter: 'studio', name: 'Look in on Propr', note: 'Open its window', reward: '+20 XP', xp: 20, on: ['open:propr'], go: 'propr' },
   { id: 'see-trigr', chapter: 'studio', name: 'Look in on Trigr', note: 'Open its window', reward: '+20 XP', xp: 20, on: ['open:trigr'], go: 'trigr' },
   { id: 'see-clients', chapter: 'studio', name: 'Read the client list', note: 'The Clients folder', reward: '+20 XP', xp: 20, on: ['open:docs'], go: 'docs' },
-  { id: 'stamp-propr', chapter: 'studio', name: 'Claim the Propr launch drop', note: 'For holders on launch day', reward: 'Propr stamp', xp: 50, check: (c) => c.h.stamps.includes('propr'), go: 'drop' },
-  { id: 'stamp-trigr', chapter: 'studio', name: 'Claim the Trigr launch drop', note: 'Opens when Trigr launches', reward: 'Trigr stamp', xp: 50, check: (c) => c.h.stamps.includes('trigr'), locked: 'At launch' },
 
   { id: 'held-1', chapter: 'holding', name: 'First day held', note: 'The count starts', reward: '+50 XP', xp: 50, check: (c) => held(c, 1), progress: heldNote(1) },
   { id: 'held-100', chapter: 'holding', name: '100 days held', note: '', reward: '+100 XP', xp: 100, check: (c) => held(c, 100), progress: heldNote(100) },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LOOKS, NO_ACTIVITY, TRACKS, climb, nextUp, stretch, type Facts } from '../os/vault/ladder'
+import { LOOKS, NO_ACTIVITY, TRACKS, climb, nextUp, type Facts } from '../os/vault/ladder'
 import { BACKGROUNDS, EFFECTS, FINISHES } from '../os/vault/holder'
 import { attachProgress, chompBest, chompScore, openQuesting, progressNow } from '../os/vault/quests'
 // @ts-expect-error plain JavaScript, run by Vercel
@@ -34,14 +34,10 @@ describe('the unlock ladder', () => {
     expect(owned(doing)).not.toContain('obsidian')
     expect(owned({ ...doing, holder: true, xbg: 10_000 })).toEqual(expect.arrayContaining(['obsidian', 'horizon']))
   })
-  it('points at the closest look, and fills each line in turn', () => {
+  it('points at the closest look', () => {
     const r = climb({ ...nobody, streak: 9 })
     expect(r.aurora.said).toBe('Day 9 of 14')
     expect(nextUp(climb({ ...nobody, streak: 2 }))).toBe('chrome')
-    const streak = TRACKS[0].tracks[0]
-    expect(stretch(streak, 0, r)).toBe(1)
-    expect(stretch(streak, 1, r)).toBeCloseTo(6 / 11)
-    expect(stretch(streak, 2, r)).toBe(0)
   })
 })
 

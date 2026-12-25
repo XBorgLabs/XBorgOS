@@ -194,18 +194,22 @@ export default function HolderCard({
                   </>
                 )}
               </span>
-              <span className="hc-stamps-label">Launches</span>
-              <span className="hc-stamps">
-                {STAMPS.map((s) => {
-                  const has = stamps.includes(s.id)
-                  return (
-                    <span key={s.id} className={`hc-stamp${has ? ' is-on' : ''}${pressed === s.id ? ' is-pressed' : ''}`} data-stamp={s.id}>
-                      <StampMark id={s.id} />
-                      <span>{s.name}</span>
-                    </span>
-                  )
-                })}
-              </span>
+              {SHOW_STAMPS ? (
+                <>
+                  <span className="hc-stamps-label">Launches</span>
+                  <span className="hc-stamps">
+                    {STAMPS.map((s) => {
+                      const has = stamps.includes(s.id)
+                      return (
+                        <span key={s.id} className={`hc-stamp${has ? ' is-on' : ''}${pressed === s.id ? ' is-pressed' : ''}`} data-stamp={s.id}>
+                          <StampMark id={s.id} />
+                          <span>{s.name}</span>
+                        </span>
+                      )
+                    })}
+                  </span>
+                </>
+              ) : null}
               {forgedAt ? <span className="hc-made">Card made {fmtDate(forgedAt)}</span> : null}
               </span>
               <span className="hc-bevel" />
@@ -251,6 +255,9 @@ function Row({ k, v }: { k: string; v: string }) {
     </span>
   )
 }
+
+// Launch stamps are hidden for now; true brings them back.
+const SHOW_STAMPS = false
 
 // Each launch's stamp: a perforated ring with a plain mark inside.
 export function StampMark({ id }: { id: StampId }) {

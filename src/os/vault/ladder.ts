@@ -111,37 +111,25 @@ export function nextUp(rungs: Record<Look, Rung>): Look | null {
 }
 
 // The ladder as tracks: one activity each, its looks in the order they come.
-export type Track = { id: string; name: string; looks: Look[]; now: (f: Facts) => string; go: 'today' | 'chomp' | 'explorer' | 'calls' | 'season' | 'wallet' }
+export type Track = { id: string; name: string; looks: Look[]; go: 'today' | 'chomp' | 'explorer' | 'calls' | 'season' | 'wallet' }
 export const TRACKS: { name: string; tracks: Track[] }[] = [
   {
     name: 'Turn up',
     tracks: [
-      { id: 'streak', name: 'Streak', looks: ['chrome', 'aurora', 'violet', 'rays'], now: (f) => `Day ${n(f.streak)}`, go: 'today' },
-      { id: 'chomp', name: 'Chomp Run', looks: ['crt', 'warp'], now: (f) => `Best ${n(f.chomp)}`, go: 'chomp' },
-      { id: 'secrets', name: 'Secrets', looks: ['swirl', 'glitch'], now: (f) => `${n(f.secrets)} found`, go: 'explorer' },
-      { id: 'calls', name: 'Predictions', looks: ['signal'], now: (f) => `${n(f.calls)} right`, go: 'calls' },
-      { id: 'level', name: 'Level', looks: ['plume'], now: (f) => `Level ${n(f.level)}`, go: 'today' },
+      { id: 'streak', name: 'Streak', looks: ['chrome', 'aurora', 'violet', 'rays'], go: 'today' },
+      { id: 'chomp', name: 'Chomp Run', looks: ['crt', 'warp'], go: 'chomp' },
+      { id: 'secrets', name: 'Secrets', looks: ['swirl', 'glitch'], go: 'explorer' },
+      { id: 'calls', name: 'Predictions', looks: ['signal'], go: 'calls' },
+      { id: 'level', name: 'Level', looks: ['plume'], go: 'today' },
     ],
   },
   {
     name: 'Hold XBG',
     tracks: [
-      { id: 'days', name: 'Days held', looks: ['steel', 'gold', 'eclipse'], now: (f) => (f.holder ? `${n(f.days)} days` : 'No wallet yet'), go: 'wallet' },
-      { id: 'season', name: 'Season 20', looks: ['hologram', 'season20'], now: (f) => `Gate ${n(f.gate)}`, go: 'season' },
-      { id: 'xbg', name: 'XBG held', looks: ['funded'], now: (f) => `${n(f.xbg)} XBG`, go: 'wallet' },
+      { id: 'days', name: 'Days held', looks: ['steel', 'gold', 'eclipse'], go: 'wallet' },
+      { id: 'season', name: 'Season 20', looks: ['hologram', 'season20'], go: 'season' },
+      { id: 'xbg', name: 'XBG held', looks: ['funded'], go: 'wallet' },
     ],
   },
 ]
 for (const g of TRACKS) [g.name, ...g.tracks.map((t) => t.name)].forEach(assertPublicCopy)
-
-// How full the stretch leading to a look is. On one count it starts from the
-// look before, so the line reads as one run.
-export function stretch(track: Track, i: number, rungs: Record<Look, Rung>): number {
-  const id = track.looks[i]
-  if (rungs[id].owned) return 1
-  const prev = track.looks[i - 1]
-  const from = prev && LADDER[prev]!.count === LADDER[id]!.count ? LADDER[prev]!.need : 0
-  const need = rungs[id].need - from
-  // Two looks at the same number arrive together, so their lines match.
-  return need <= 0 ? stretch(track, i - 1, rungs) : Math.min(1, Math.max(0, (rungs[id].have - from) / need))
-}
