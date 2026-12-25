@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LOOKS, NO_ACTIVITY, TRACKS, climb, nextUp, type Facts } from '../os/vault/ladder'
+import { RARITY, LOOKS, NO_ACTIVITY, TRACKS, climb, nextUp, type Facts } from '../os/vault/ladder'
 import { BACKGROUNDS, EFFECTS, FINISHES } from '../os/vault/holder'
 import { attachProgress, chompBest, chompScore, openQuesting, progressNow } from '../os/vault/quests'
 // @ts-expect-error plain JavaScript, run by Vercel
@@ -71,5 +71,12 @@ describe('saved progress', () => {
     expect(chompBest()).toBe(0)
     expect(progressNow().state.looks).toEqual([])
     openQuesting(false)
+  })
+})
+
+describe('rarity', () => {
+  it('places every look once', () => {
+    expect(new Set(RARITY).size).toBe(RARITY.length)
+    expect(LOOKS.filter((id) => !RARITY.includes(id))).toEqual([])
   })
 })

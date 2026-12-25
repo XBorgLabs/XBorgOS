@@ -5,7 +5,7 @@ import { hasSession } from './fanbase/client'
 import { forgetGuest, useGuest, type Found } from './fanbase/guest'
 import SignIn from './fanbase/SignIn'
 import WalletButton from './fanbase/WalletButton'
-import { fmt } from './vault/holder'
+import { useMyName, fmt } from './vault/holder'
 
 // The account, in the menu bar: sign in, who you are, the wallet linked to
 // you, sign out. A linked wallet connects itself on sign in. Same dropdown as
@@ -15,6 +15,7 @@ import { fmt } from './vault/holder'
 export default function AccountMenu({ onVault, quiet }: { onVault: () => void; quiet: boolean }) {
   const reduce = useReducedMotion()
   const { status, returning, me, error } = useAccount()
+  const myName = useMyName(me?.handle ?? '')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState('')
@@ -76,12 +77,12 @@ export default function AccountMenu({ onVault, quiet }: { onVault: () => void; q
       async (e) => (await import('./fanbase/wallet')).walletError(e),
     )
 
-  const name = status === 'loading' ? (returning ? 'Account' : 'Signing in') : me ? me.handle : 'Sign in'
+  const name = status === 'loading' ? (returning ? 'Account' : 'Signing in') : me ? myName : 'Sign in'
   const note = said || error
 
   return (
     <div className="os-menubar-menu os-account" ref={root}>
-      <button type="button" className={`os-account-btn${open ? ' is-open' : ''}`} aria-label={me ? `Account, ${me.handle}` : name} aria-haspopup={me ? 'menu' : 'dialog'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={`os-account-btn${open ? ' is-open' : ''}`} aria-label={me ? `Account, ${myName}` : name} aria-haspopup={me ? 'menu' : 'dialog'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="12" cy="7" r="5" />
           <path d="M2 22a10 8.5 0 0 1 20 0Z" />
@@ -102,7 +103,7 @@ export default function AccountMenu({ onVault, quiet }: { onVault: () => void; q
             {me ? (
               <>
                 <p className="os-account-line">
-                  <span>{me.handle}</span>
+                  <span>{myName}</span>
                   <span>Level {me.level}</span>
                 </p>
                 <span className="os-menubar-sep" role="separator" />

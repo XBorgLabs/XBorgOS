@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { assertPublicCopy } from '../../copyGuard'
-import { NO_ACTIVITY, climb, type Activity, type Look, type Rung } from './ladder'
+import { byRarity, NO_ACTIVITY, climb, type Activity, type Look, type Rung } from './ladder'
 
 // The holder layer of XBorg OS: the card, its finishes and backgrounds, the
 // season gates and the launch drop.
@@ -361,6 +361,14 @@ function swapTo(owner: string) {
 // The card as the database keeps it.
 export type SavedCard = { handle: string; finish: FinishId; background: BackgroundId; effect: EffectId; memberNo: number; madeOn: string }
 export const holderNow = () => state
+// The name on someone's card is their name across the site; until there is a
+// card, the one their account came with.
+export function useMyName(account: string): string {
+  return useHolderState().card?.handle || account
+}
+
+const rare = <T extends { id: Look }>(all: T[]) => [...all].sort((a, b) => byRarity(a.id, b.id))
+
 export const cardFingerprint = (s: Pick<HolderState, 'card' | 'equipped'>) => (s.card ? [s.card.handle, s.equipped, s.card.background, s.card.effect ?? 'still'].join('|') : '')
 
 // A save went through: `print` is the look that was sent.
@@ -437,9 +445,9 @@ export function usePersonalizations() {
   const st = standing(s)
   return {
     data: {
-      finishes: FINISHES.map((f) => ({ ...f, ...st.looks[f.id], equipped: s.equipped === f.id })),
-      backgrounds: BACKGROUNDS.map((b) => ({ ...b, ...st.looks[b.id], equipped: s.card?.background === b.id })),
-      effects: EFFECTS.map((e) => ({ ...e, ...st.looks[e.id], equipped: (s.card?.effect ?? 'still') === e.id })),
+      finishes: rare(FINISHES).map((f) => ({ ...f, ...st.looks[f.id], equipped: s.equipped === f.id })),
+      backgrounds: rare(BACKGROUNDS).map((b) => ({ ...b, ...st.looks[b.id], equipped: s.card?.background === b.id })),
+      effects: rare(EFFECTS).map((e) => ({ ...e, ...st.looks[e.id], equipped: (s.card?.effect ?? 'still') === e.id })),
     },
     isLoading: false,
   }

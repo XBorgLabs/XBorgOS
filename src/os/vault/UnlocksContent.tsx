@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import ScrollArea from '../ScrollArea'
 import { finish, fmt, lookInfo, standing, useHolderState, type FinishId } from './holder'
-import { TRACKS, type Look, type Track } from './ladder'
+import { TRACKS, byRarity, type Look, type Track } from './ladder'
 
 // Every look there is to unlock, by how it is earned. A picture goes to the Card
 // tab and is tried on; the words under it go to the activity.
@@ -28,7 +28,7 @@ function Swatch({ id }: { id: Look }) {
 
 // The looks earned by unlocking others come last.
 const GROUPS: { name: string; items: { look: Look; go: Track['go'] | null }[] }[] = [
-  ...TRACKS.map((g) => ({ name: g.name, items: g.tracks.flatMap((t) => t.looks.map((look) => ({ look, go: t.go }))) })),
+  ...TRACKS.map((g) => ({ name: g.name, items: g.tracks.flatMap((t) => t.looks.map((look) => ({ look, go: t.go }))).sort((a, b) => byRarity(a.look, b.look)) })),
   { name: 'Collect them all', items: [{ look: 'obsidian', go: null }, { look: 'horizon', go: null }] },
 ]
 const ALL = GROUPS.flatMap((g) => g.items)
@@ -53,8 +53,13 @@ export default function UnlocksContent({ onTry, onGo }: { onTry: (id: Look) => v
               const { label } = lookInfo(look)
               const text = (
                 <>
-                  <span className="vu-name">{label}</span>
+                  <span className="vu-name">{label.replace(/ (background|finish|effect)$/i, '')}</span>
                   <span className="vu-how">{r.owned ? 'Unlocked' : r.how}</span>
+                  {r.owned || !r.have ? null : (
+                    <span className="vu-have">
+                      {fmt(r.have)}/{fmt(r.need)}
+                    </span>
+                  )}
                 </>
               )
               return (
@@ -68,11 +73,6 @@ export default function UnlocksContent({ onTry, onGo }: { onTry: (id: Look) => v
                     </button>
                   ) : (
                     <span className="vu-text">{text}</span>
-                  )}
-                  {r.owned || !r.have ? null : (
-                    <span className="vq-bar" role="img" aria-label={`${fmt(r.have)} of ${fmt(r.need)}`}>
-                      <span style={{ width: `${Math.min(1, r.have / r.need) * 100}%` }} />
-                    </span>
                   )}
                 </li>
               )

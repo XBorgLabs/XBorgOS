@@ -61,6 +61,15 @@ export const LADDER: Record<Look, Rule | null> = {
 for (const r of Object.values(LADDER)) if (r) [r.how, r.tag].forEach(assertPublicCopy)
 
 export const LOOKS = Object.keys(LADDER) as Look[]
+// Every look from the easiest to come by to the rarest, the order they are shown
+// in wherever they are listed.
+export const RARITY: Look[] = [
+  'graphite', 'mist', 'neural', 'still',
+  'steel', 'chrome', 'plume', 'crt', 'signal', 'swirl', 'aurora', 'hologram',
+  'warp', 'glitch', 'violet', 'funded', 'season20', 'rays', 'gold', 'eclipse',
+  'obsidian', 'horizon',
+]
+export const byRarity = (a: Look, b: Look) => RARITY.indexOf(a) - RARITY.indexOf(b)
 const HELD: Count[] = ['wallet', 'xbg', 'gate', 'days']
 export const earnedByHolding = (id: Look) => HELD.includes(LADDER[id]?.count ?? 'looks')
 

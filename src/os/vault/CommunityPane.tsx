@@ -1,7 +1,7 @@
 import { signOut, useAccount } from '../fanbase/account'
 import { QUESTS_URL } from '../fanbase/client'
 import { QuestRow } from './Notch'
-import { fmt } from './holder'
+import { useMyName, fmt } from './holder'
 
 // The XBorg community's own quests, live from FanBase. Read here, done there:
 // most need a post, a follow or an upload, which the community site already
@@ -9,6 +9,7 @@ import { fmt } from './holder'
 
 export default function CommunityPane() {
   const { status, me, members, quests, error } = useAccount()
+  const myName = useMyName(me?.handle ?? '')
   const groups = [...new Set((quests ?? []).map((q) => q.group))]
 
   return (
@@ -21,7 +22,7 @@ export default function CommunityPane() {
         <div className="vq-gate">
           <div className="vq-gate-top">
             <span className="vq-gate-n">
-              {me.handle}, level {me.level}
+              {myName}, level {me.level}
             </span>
             <span className="vq-gate-next">
               {fmt(me.shards)}

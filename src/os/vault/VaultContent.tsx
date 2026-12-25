@@ -19,15 +19,15 @@ import { track } from './quests'
 // The Vault: the holder card, the finishes it can wear, the background behind
 // its glass, the effect over it, and what unlocks each. Pressing a locked look
 // tries it on: only the card here changes, nothing is worn or saved. Before a card is made it shows the graphite blank. The quest
-// log is the Vault's first tab, the card its second.
+// log and the card are tabs of the Vault.
 
 export type VaultTab = 'quests' | 'unlocks' | 'season' | 'card'
-// Quests first: the Vault opens on them. Season 20 and the launch drops live
-// here too, so nothing about holding opens a window of its own.
+// Season 20 leads, but the Vault opens on Quests. All of it lives here, so
+// nothing about holding opens a window of its own.
 const TABS: { id: VaultTab; label: string }[] = [
+  { id: 'season', label: 'Season 20' },
   { id: 'quests', label: 'Quests' },
   { id: 'unlocks', label: 'Unlocks' },
-  { id: 'season', label: 'Season 20' },
   { id: 'card', label: 'Card' },
 ]
 
