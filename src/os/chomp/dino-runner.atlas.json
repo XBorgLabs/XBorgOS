@@ -1,0 +1,763 @@
+{
+  "format": "dino-runner/1",
+  "texture": "Dino-Runner.png",
+  "size": {
+    "w": 256,
+    "h": 128
+  },
+  "grid": {
+    "columns": 8,
+    "rows": 4,
+    "cellWidth": 32,
+    "cellHeight": 32,
+    "spacing": 0,
+    "margin": 0,
+    "order": "row-major",
+    "firstId": 0
+  },
+  "units": "Native pixels from top left. X right, Y down. Rectangles exclude their right and bottom edges.",
+  "facing": "right",
+  "pivot": {
+    "x": 16,
+    "y": 30,
+    "normalisedTopLeft": [
+      0.5,
+      0.9375
+    ],
+    "normalisedBottomLeft": [
+      0.5,
+      0.0625
+    ]
+  },
+  "sampling": "nearest",
+  "trim": false,
+  "suggestedColliders": {
+    "standing": {
+      "x": 10,
+      "y": 11,
+      "w": 14,
+      "h": 19
+    },
+    "air": {
+      "x": 10,
+      "y": 10,
+      "w": 14,
+      "h": 17
+    },
+    "low": {
+      "x": 10,
+      "y": 17,
+      "w": 16,
+      "h": 13
+    }
+  },
+  "collisionNote": "Suggested forgiving rectangles in cell coordinates. Disable on hit. Adjust to your level. Decorative spines and tail are excluded.",
+  "clips": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        0,
+        3,
+        2,
+        0
+      ],
+      "durationMs": [
+        420,
+        300,
+        340,
+        260,
+        90,
+        310
+      ],
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "durationMs": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "loop": true
+    },
+    "jump": {
+      "frames": [
+        4,
+        5,
+        6
+      ],
+      "durationMs": [
+        200,
+        100,
+        200
+      ],
+      "loop": false,
+      "onEnd": "hold_until_grounded"
+    },
+    "land": {
+      "frames": [
+        7
+      ],
+      "durationMs": [
+        70
+      ],
+      "loop": false,
+      "onEnd": "resume_ground_movement"
+    },
+    "duck_run": {
+      "frames": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "durationMs": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "loop": true
+    },
+    "slide": {
+      "frames": [
+        24,
+        25
+      ],
+      "durationMs": [
+        110,
+        110
+      ],
+      "loop": true
+    },
+    "hit": {
+      "frames": [
+        26,
+        27
+      ],
+      "durationMs": [
+        80,
+        100
+      ],
+      "loop": false,
+      "onEnd": "lose"
+    },
+    "lose": {
+      "frames": [
+        28,
+        29,
+        30,
+        31
+      ],
+      "durationMs": [
+        105,
+        80,
+        85,
+        500
+      ],
+      "loop": false,
+      "onEnd": "hold_last_until_restart"
+    }
+  },
+  "frames": [
+    {
+      "id": 0,
+      "name": "idle",
+      "image": "frames/00-idle.png",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 5,
+        "w": 23,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 1,
+      "name": "inhale",
+      "image": "frames/01-inhale.png",
+      "rect": {
+        "x": 32,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 4,
+        "w": 23,
+        "h": 26
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 2,
+      "name": "blink",
+      "image": "frames/02-blink.png",
+      "rect": {
+        "x": 64,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 5,
+        "w": 23,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 3,
+      "name": "tail_lift",
+      "image": "frames/03-tail_lift.png",
+      "rect": {
+        "x": 96,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 5,
+        "w": 23,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 4,
+      "name": "rise",
+      "image": "frames/04-rise.png",
+      "rect": {
+        "x": 128,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 4,
+        "w": 24,
+        "h": 26
+      },
+      "collider": "air"
+    },
+    {
+      "id": 5,
+      "name": "apex",
+      "image": "frames/05-apex.png",
+      "rect": {
+        "x": 160,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 4,
+        "w": 24,
+        "h": 23
+      },
+      "collider": "air"
+    },
+    {
+      "id": 6,
+      "name": "fall",
+      "image": "frames/06-fall.png",
+      "rect": {
+        "x": 192,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 5,
+        "w": 24,
+        "h": 24
+      },
+      "collider": "air"
+    },
+    {
+      "id": 7,
+      "name": "land",
+      "image": "frames/07-land.png",
+      "rect": {
+        "x": 224,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 13,
+        "w": 28,
+        "h": 17
+      },
+      "collider": "low"
+    },
+    {
+      "id": 8,
+      "name": "run_1",
+      "image": "frames/08-run_1.png",
+      "rect": {
+        "x": 0,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 5,
+        "w": 27,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 9,
+      "name": "run_2",
+      "image": "frames/09-run_2.png",
+      "rect": {
+        "x": 32,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 6,
+        "w": 27,
+        "h": 24
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 10,
+      "name": "run_3",
+      "image": "frames/10-run_3.png",
+      "rect": {
+        "x": 64,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 5,
+        "w": 27,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 11,
+      "name": "run_4",
+      "image": "frames/11-run_4.png",
+      "rect": {
+        "x": 96,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 4,
+        "w": 27,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 12,
+      "name": "run_5",
+      "image": "frames/12-run_5.png",
+      "rect": {
+        "x": 128,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 5,
+        "w": 27,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 13,
+      "name": "run_6",
+      "image": "frames/13-run_6.png",
+      "rect": {
+        "x": 160,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 6,
+        "w": 27,
+        "h": 24
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 14,
+      "name": "run_7",
+      "image": "frames/14-run_7.png",
+      "rect": {
+        "x": 192,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 5,
+        "w": 27,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 15,
+      "name": "run_8",
+      "image": "frames/15-run_8.png",
+      "rect": {
+        "x": 224,
+        "y": 32,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 4,
+        "w": 27,
+        "h": 25
+      },
+      "collider": "standing"
+    },
+    {
+      "id": 16,
+      "name": "duck_run_1",
+      "image": "frames/16-duck_run_1.png",
+      "rect": {
+        "x": 0,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 12,
+        "w": 29,
+        "h": 18
+      },
+      "collider": "low"
+    },
+    {
+      "id": 17,
+      "name": "duck_run_2",
+      "image": "frames/17-duck_run_2.png",
+      "rect": {
+        "x": 32,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 13,
+        "w": 29,
+        "h": 17
+      },
+      "collider": "low"
+    },
+    {
+      "id": 18,
+      "name": "duck_run_3",
+      "image": "frames/18-duck_run_3.png",
+      "rect": {
+        "x": 64,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 12,
+        "w": 29,
+        "h": 18
+      },
+      "collider": "low"
+    },
+    {
+      "id": 19,
+      "name": "duck_run_4",
+      "image": "frames/19-duck_run_4.png",
+      "rect": {
+        "x": 96,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 11,
+        "w": 29,
+        "h": 19
+      },
+      "collider": "low"
+    },
+    {
+      "id": 20,
+      "name": "duck_run_5",
+      "image": "frames/20-duck_run_5.png",
+      "rect": {
+        "x": 128,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 12,
+        "w": 29,
+        "h": 18
+      },
+      "collider": "low"
+    },
+    {
+      "id": 21,
+      "name": "duck_run_6",
+      "image": "frames/21-duck_run_6.png",
+      "rect": {
+        "x": 160,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 13,
+        "w": 29,
+        "h": 17
+      },
+      "collider": "low"
+    },
+    {
+      "id": 22,
+      "name": "duck_run_7",
+      "image": "frames/22-duck_run_7.png",
+      "rect": {
+        "x": 192,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 12,
+        "w": 29,
+        "h": 18
+      },
+      "collider": "low"
+    },
+    {
+      "id": 23,
+      "name": "duck_run_8",
+      "image": "frames/23-duck_run_8.png",
+      "rect": {
+        "x": 224,
+        "y": 64,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 11,
+        "w": 29,
+        "h": 19
+      },
+      "collider": "low"
+    },
+    {
+      "id": 24,
+      "name": "slide_1",
+      "image": "frames/24-slide_1.png",
+      "rect": {
+        "x": 0,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 12,
+        "w": 27,
+        "h": 18
+      },
+      "collider": "low"
+    },
+    {
+      "id": 25,
+      "name": "slide_2",
+      "image": "frames/25-slide_2.png",
+      "rect": {
+        "x": 32,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 1,
+        "y": 13,
+        "w": 27,
+        "h": 17
+      },
+      "collider": "low"
+    },
+    {
+      "id": 26,
+      "name": "impact",
+      "image": "frames/26-impact.png",
+      "rect": {
+        "x": 64,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 2,
+        "y": 4,
+        "w": 24,
+        "h": 26
+      },
+      "collider": null
+    },
+    {
+      "id": 27,
+      "name": "recoil",
+      "image": "frames/27-recoil.png",
+      "rect": {
+        "x": 96,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 2,
+        "y": 3,
+        "w": 23,
+        "h": 24
+      },
+      "collider": null
+    },
+    {
+      "id": 28,
+      "name": "sit",
+      "image": "frames/28-sit.png",
+      "rect": {
+        "x": 128,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 2,
+        "y": 6,
+        "w": 25,
+        "h": 24
+      },
+      "collider": null
+    },
+    {
+      "id": 29,
+      "name": "tip",
+      "image": "frames/29-tip.png",
+      "rect": {
+        "x": 160,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 14,
+        "w": 27,
+        "h": 15
+      },
+      "collider": null
+    },
+    {
+      "id": 30,
+      "name": "splat",
+      "image": "frames/30-splat.png",
+      "rect": {
+        "x": 192,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 17,
+        "w": 27,
+        "h": 13
+      },
+      "collider": null
+    },
+    {
+      "id": 31,
+      "name": "game_over",
+      "image": "frames/31-game_over.png",
+      "rect": {
+        "x": 224,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      },
+      "bounds": {
+        "x": 3,
+        "y": 17,
+        "w": 27,
+        "h": 13
+      },
+      "collider": null
+    }
+  ]
+}

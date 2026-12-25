@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { DockAppId } from '../components/Dock'
 import { LINKS, OS_PRODUCTS } from './data'
 import OsSearch from './OsSearch'
+import VaultIcon from './vault/VaultIcon'
 
 export type OsDockApp = 'all' | DockAppId
 
@@ -11,16 +12,20 @@ export default function OsDock({
   running,
   missionOpen,
   messagesOpen,
+  vaultOpen,
   onAll,
   onOpen,
   onMessages,
+  onVault,
 }: {
   running: DockAppId[]
   missionOpen: boolean
   messagesOpen: boolean
+  vaultOpen: boolean
   onAll: () => void
   onOpen: (id: DockAppId) => void
   onMessages: () => void
+  onVault: () => void
 }) {
   const tile = (id: string, label: string, content: ReactNode, open: boolean, onClick: () => void) => (
     <li key={id}>
@@ -66,9 +71,18 @@ export default function OsDock({
         {item(
           'stake',
           'Stake',
-          <span className="os-dock-stake" aria-hidden="true">
+          <span className="os-dock-stake os-dock-xborg" aria-hidden="true">
             <img src="/os/stake-icon.svg" alt="" width={20} height={22} draggable={false} />
           </span>,
+        )}
+        {tile(
+          'vault',
+          'Vault',
+          <span className="os-dock-stake os-dock-vault" aria-hidden="true">
+            <VaultIcon size={28} />
+          </span>,
+          vaultOpen,
+          onVault,
         )}
         {tile(
           'chat',

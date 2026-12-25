@@ -44,13 +44,14 @@ body {
   box-shadow: none;
 }
 
+/* The desktop (.os) has its own focus styles, mostly a brighter fill. */
 [data-input='keyboard'] :is(
     a,
     button,
     select,
     [tabindex]:not([tabindex='-1']),
     .window-body
-  ):focus-visible {
+  ):not(:where(.os *)):focus-visible {
   outline: var(--x-focus-width) solid var(--x-focus);
   outline-offset: var(--x-focus-offset);
 }

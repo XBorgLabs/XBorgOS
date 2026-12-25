@@ -189,6 +189,13 @@ export const APP_INFO: Record<string, AppInfo> = {
     kind: 'Application',
     rows: [{ label: 'What', value: 'A conversation with the XBorg team' }],
   },
+  vault: {
+    kind: 'Application',
+    rows: [
+      { label: 'What', value: 'Your XBG holder card and standing' },
+      { label: 'Data', value: 'Sample holder, not a real wallet' },
+    ],
+  },
   readme: {
     kind: 'Plain text document',
     rows: [
@@ -199,6 +206,13 @@ export const APP_INFO: Record<string, AppInfo> = {
   docs: {
     kind: 'Folder',
     rows: [{ label: 'Contents', value: '7 client logos' }],
+  },
+  chomp: {
+    kind: 'Game',
+    rows: [
+      { label: 'What', value: 'A pixel runner starring Chomp, our mascot' },
+      { label: 'Controls', value: 'Space or Up to jump, Down to duck' },
+    ],
   },
   secret: {
     kind: 'Hidden file',

@@ -1,0 +1,81 @@
+/* The call beside the cursor when someone clicks fast. */
+.combo {
+  position: fixed;
+  z-index: 2147483000;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  --ink: #fff;
+  --size: 17px;
+  --halo: 0px;
+}
+
+/* White, then lilac, violet, pink, orange and gold, larger each time. */
+.combo[data-step='1'] { --ink: #cfc6ff; --size: 21px; --halo: 6px; }
+.combo[data-step='2'] { --ink: #a897ff; --size: 25px; --halo: 9px; }
+.combo[data-step='3'] { --ink: #ff8fd8; --size: 29px; --halo: 12px; }
+.combo[data-step='4'] { --ink: #ff8a4c; --size: 33px; --halo: 16px; }
+.combo[data-step='5'] { --ink: #ffd24a; --size: 37px; --halo: 20px; }
+.combo[data-step='6'] { --ink: #ff5a5a; --size: 42px; --halo: 26px; }
+/* Then deadpan: small, grey and still. */
+.combo[data-step='7'],
+.combo[data-step='8'],
+.combo[data-step='10'],
+.combo[data-step='11'] { --ink: #c9c9d2; --size: 14px; }
+.combo[data-step='9'] { --ink: #ff9c9c; --size: 16px; --halo: 6px; }
+.combo[data-step='12'] { --ink: #ffd24a; --size: 26px; --halo: 26px; }
+/* Grass green, for the one that hands some over. */
+.combo[data-step='13'] { --ink: #8fe36b; --size: 24px; --halo: 26px; }
+
+.combo-word {
+  position: absolute;
+  left: 58px;
+  top: 4px;
+  transform-origin: 0 50%;
+  font-weight: 700;
+  font-size: var(--size);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--ink);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 var(--halo) color-mix(in srgb, var(--ink), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.25s, color 0.15s;
+}
+
+.combo.is-on .combo-word {
+  opacity: 1;
+  transition-duration: 0.06s, 0.15s;
+}
+
+.combo.is-left .combo-word {
+  left: auto;
+  right: 18px;
+  transform-origin: 100% 50%;
+}
+
+.combo-spark {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* From Unstoppable up it will not sit still between clicks either. */
+@media (prefers-reduced-motion: no-preference) {
+  .combo.is-on:is([data-step='4'], [data-step='5'], [data-step='6'], [data-step='12'], [data-step='13']) .combo-word {
+    animation: combo-shake 0.22s linear infinite;
+  }
+}
+
+@keyframes combo-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1px, 1px) rotate(-0.6deg); }
+  50% { transform: translate(1px, -1px) rotate(0.5deg); }
+  75% { transform: translate(-1px, -1px) rotate(-0.3deg); }
+}

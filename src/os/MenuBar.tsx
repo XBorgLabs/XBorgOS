@@ -1,7 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DockAppId } from '../components/Dock'
 import { LINKS, OS_PRODUCTS } from './data'
+import AccountMenu from './AccountMenu'
+import VolumeButton from './VolumeButton'
 
 // The macOS style menu bar: XBorg menu on the left, quick access to the apps
 // and socials where File and Edit would be, and the status area on the right
@@ -55,12 +57,20 @@ export default function MenuBar({
   onClients,
   onMessages,
   onPreferences,
+  onVault,
+  notch,
+  quiet,
 }: {
   onOpenApp: (id: DockAppId) => void
   onAbout: () => void
   onClients: () => void
   onMessages: () => void
   onPreferences: () => void
+  onVault: () => void
+  // The card forge is up.
+  quiet: boolean
+  // The streak island, centred in the bar.
+  notch?: ReactNode
 }) {
   const reduce = useReducedMotion()
   const now = useClock()
@@ -136,6 +146,9 @@ export default function MenuBar({
                 <button type="button" role="menuitem" onClick={run(onMessages)}>
                   Messages
                 </button>
+                <button type="button" role="menuitem" onClick={run(onVault)}>
+                  Vault
+                </button>
                 {apps.map((a) => (
                   <button key={a.id} type="button" role="menuitem" onClick={run(() => onOpenApp(a.id))}>
                     {a.label}
@@ -158,9 +171,12 @@ export default function MenuBar({
         </div>
         <span className="os-menubar-brand">XBorg</span>
       </div>
+      {notch}
       <div className="os-menubar-status">
+        <AccountMenu onVault={onVault} quiet={quiet} />
+        <VolumeButton />
         {city ? (
-          <span className="os-menubar-stat" title="Your time zone">
+          <span className="os-menubar-stat os-menubar-city" title="Your time zone">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
               <circle cx="12" cy="9.5" r="2.5" />

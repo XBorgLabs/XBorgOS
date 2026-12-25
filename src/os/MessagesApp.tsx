@@ -1,7 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import type { DockAppId } from '../components/Dock'
-import { playMessageSound } from './chatSound'
 import ScrollArea from './ScrollArea'
 import { CHAT_CONTACTS, answerFor, type ChatAction, type ChatContact, type ChatMessage } from './messagesData'
 
@@ -102,14 +101,6 @@ export default function Chat({ onOpenApp }: { onOpenApp: (id: DockAppId) => void
       setTyping(false)
     }
   }, [next, activeId, reduce, first])
-
-  // A sound for every new message (not for the history shown on reopen).
-  const heard = useRef(thread.shown.length)
-  useEffect(() => {
-    const n = thread.shown.length
-    if (n > heard.current) playMessageSound(thread.shown[n - 1].from === 'me' ? 'out' : 'in')
-    heard.current = n
-  }, [thread.shown])
 
   // Keep the latest message in view.
   const mounted = useRef(false)
