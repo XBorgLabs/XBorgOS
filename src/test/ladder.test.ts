@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RARITY, LOOKS, NO_ACTIVITY, TRACKS, climb, nextUp, type Facts } from '../os/vault/ladder'
+import { HIDDEN, RARITY, LOOKS, NO_ACTIVITY, TRACKS, climb, nextUp, type Facts } from '../os/vault/ladder'
 import { BACKGROUNDS, EFFECTS, FINISHES } from '../os/vault/holder'
 import { attachProgress, chompBest, chompScore, openQuesting, progressNow } from '../os/vault/quests'
 // @ts-expect-error plain JavaScript, run by Vercel
@@ -16,7 +16,7 @@ describe('the unlock ladder', () => {
     expect([...LOOKS].sort()).toEqual([...FINISHES, ...BACKGROUNDS, ...EFFECTS].map((x) => x.id).sort())
     const onTracks = TRACKS.flatMap((g) => g.tracks.flatMap((t) => t.looks))
     const starters = owned({})
-    expect([...onTracks, ...starters, 'obsidian', 'horizon'].sort()).toEqual([...LOOKS].sort())
+    expect([...onTracks, ...starters, 'obsidian', 'horizon', ...HIDDEN].sort()).toEqual([...LOOKS].sort())
   })
   it('starts everyone with four', () => expect(owned({})).toEqual(['graphite', 'mist', 'neural', 'still']))
   it('unlocks at the number and not before', () => {
@@ -78,5 +78,14 @@ describe('rarity', () => {
   it('places every look once', () => {
     expect(new Set(RARITY).size).toBe(RARITY.length)
     expect(LOOKS.filter((id) => !RARITY.includes(id))).toEqual([])
+  })
+})
+
+describe('touch grass', () => {
+  it('comes only from clicking to the end, and is never pointed at', () => {
+    expect(climb(nobody).grass.owned).toBe(false)
+    expect(climb({ ...nobody, clicks: 1 }).grass.owned).toBe(true)
+    const rest = LOOKS.filter((id) => id !== 'grass')
+    expect(nextUp(Object.fromEntries(LOOKS.map((id) => [id, { ...climb(nobody)[id], owned: rest.includes(id) }])) as ReturnType<typeof climb>)).toBeNull()
   })
 })

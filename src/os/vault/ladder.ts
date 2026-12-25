@@ -11,15 +11,15 @@ import { assertPublicCopy } from '../../copyGuard'
 
 export type Look =
   | 'graphite' | 'steel' | 'violet' | 'funded' | 'gold' | 'season20' | 'signal' | 'obsidian'
-  | 'mist' | 'chrome' | 'warp' | 'neural' | 'swirl' | 'eclipse' | 'plume' | 'aurora' | 'rays' | 'horizon'
+  | 'mist' | 'chrome' | 'warp' | 'neural' | 'swirl' | 'eclipse' | 'plume' | 'aurora' | 'rays' | 'horizon' | 'grass'
   | 'still' | 'glitch' | 'hologram' | 'crt'
 
 // What someone has done on the desktop.
-export type Activity = { streak: number; chomp: number; secrets: number; calls: number; level: number }
+export type Activity = { streak: number; chomp: number; secrets: number; calls: number; level: number; clicks: number }
 // What their wallet says. All zero without one.
 export type Holding = { holder: boolean; days: number; xbg: number; gate: number }
 export type Facts = Activity & Holding
-export const NO_ACTIVITY: Activity = { streak: 0, chomp: 0, secrets: 0, calls: 0, level: 1 }
+export const NO_ACTIVITY: Activity = { streak: 0, chomp: 0, secrets: 0, calls: 0, level: 1, clicks: 0 }
 
 type Count = keyof Omit<Facts, 'holder'> | 'wallet' | 'looks'
 type Rule = { how: string; tag: string; count: Count; need: number }
@@ -47,6 +47,8 @@ export const LADDER: Record<Look, Rule | null> = {
   plume: { how: 'Reach level 5', tag: 'Level 5', count: 'level', need: 5 },
   signal: { how: 'Make 3 right calls', tag: '3 right calls', count: 'calls', need: 3 },
 
+  grass: { how: 'Never stop clicking', tag: '???', count: 'clicks', need: 1 },
+
   steel: { how: 'Prove a wallet', tag: 'Wallet', count: 'wallet', need: 1 },
   funded: { how: 'Hold 10,000 XBG', tag: '10,000 XBG', count: 'xbg', need: 10_000 },
   hologram: { how: 'Reach gate 6 in Season 20', tag: 'Gate 6', count: 'gate', need: 6 },
@@ -67,8 +69,10 @@ export const RARITY: Look[] = [
   'graphite', 'mist', 'neural', 'still',
   'steel', 'chrome', 'plume', 'crt', 'signal', 'swirl', 'aurora', 'hologram',
   'warp', 'glitch', 'violet', 'funded', 'season20', 'rays', 'gold', 'eclipse',
-  'obsidian', 'horizon',
+  'obsidian', 'horizon', 'grass',
 ]
+// Not named or shown until someone has it.
+export const HIDDEN: Look[] = ['grass']
 export const byRarity = (a: Look, b: Look) => RARITY.indexOf(a) - RARITY.indexOf(b)
 const HELD: Count[] = ['wallet', 'xbg', 'gate', 'days']
 export const earnedByHolding = (id: Look) => HELD.includes(LADDER[id]?.count ?? 'looks')
@@ -113,7 +117,7 @@ export function nextUp(rungs: Record<Look, Rung>): Look | null {
   let best: Look | null = null
   for (const id of LOOKS) {
     const r = rungs[id]
-    if (r.owned) continue
+    if (r.owned || HIDDEN.includes(id)) continue
     if (!best || r.have / r.need > rungs[best].have / rungs[best].need) best = id
   }
   return best

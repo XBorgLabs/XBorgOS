@@ -92,7 +92,7 @@ describe('the saved card', () => {
     // Locked: nothing changes. Earned: it is worn.
     chooseBackground('warp')
     expect(holderNow().card!.background).toBe('plume')
-    reportActivity({ streak: 0, chomp: 1500, secrets: 0, calls: 0, level: 1 }, [])
+    reportActivity({ streak: 0, chomp: 1500, secrets: 0, calls: 0, level: 1, clicks: 0 }, [])
     chooseBackground('warp')
     attachAccount('u-new', 'sam', null, row)
     expect(holderNow().card!.background).toBe('warp')

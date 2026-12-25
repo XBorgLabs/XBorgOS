@@ -523,6 +523,7 @@ function activityOf(s: QuestState): Activity {
     secrets: QUESTS.filter((q) => q.secret && s.done[q.id]).length,
     calls: s.past.filter((p) => p.pick === p.answer).length,
     level: levelOf(xpOf(s)).level,
+    clicks: Number(s.seen.includes('clicks:all')),
   }
 }
 

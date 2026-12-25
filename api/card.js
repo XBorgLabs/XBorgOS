@@ -13,7 +13,7 @@
 import { answer, handle } from './_who.js'
 
 export const FINISHES = ['graphite', 'steel', 'violet', 'funded', 'gold', 'season20', 'signal', 'obsidian']
-export const BACKGROUNDS = ['mist', 'chrome', 'warp', 'neural', 'swirl', 'eclipse', 'plume', 'aurora', 'rays', 'horizon']
+export const BACKGROUNDS = ['mist', 'chrome', 'warp', 'neural', 'swirl', 'eclipse', 'plume', 'aurora', 'rays', 'horizon', 'grass']
 export const EFFECTS = ['still', 'glitch', 'hologram', 'crt']
 
 // The look, or null when anything in it is not one of ours.

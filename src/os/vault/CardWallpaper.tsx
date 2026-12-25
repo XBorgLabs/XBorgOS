@@ -19,6 +19,7 @@ import {
   warpPresets,
 } from '@paper-design/shaders-react'
 import BlackHole from './BlackHole'
+import Grass from './Grass'
 import type { BackgroundId } from './holder'
 
 // The card's glass: one full-bleed animated wallpaper, made with Paper Shaders
@@ -150,6 +151,7 @@ const LOOKS: Record<LookId, (p: Paint) => ReactElement> = {
   // Obsidian: a black hole, ray traced (BlackHole.tsx). On Obsidian its light
   // is the true colour of the disk; other finishes tint it to their own.
   horizon: ({ lit, speed, finish }) => <BlackHole tint={lit} tintK={finish === 'obsidian' ? 0 : 0.62} still={speed === 0} />,
+  grass: ({ speed }) => <Grass still={speed === 0} />,
 }
 
 export default function CardWallpaper({

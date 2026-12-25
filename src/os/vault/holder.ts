@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { assertPublicCopy } from '../../copyGuard'
-import { byRarity, NO_ACTIVITY, climb, type Activity, type Look, type Rung } from './ladder'
+import { HIDDEN, byRarity, NO_ACTIVITY, climb, type Activity, type Look, type Rung } from './ladder'
 
 // The holder layer of XBorg OS: the card, its finishes and backgrounds, the
 // season gates and the launch drop.
@@ -15,7 +15,7 @@ import { byRarity, NO_ACTIVITY, climb, type Activity, type Look, type Rung } fro
 // State lives in localStorage; Shift+R resets it.
 
 export type FinishId = 'graphite' | 'steel' | 'violet' | 'funded' | 'gold' | 'season20' | 'signal' | 'obsidian'
-export type BackgroundId = 'mist' | 'chrome' | 'warp' | 'neural' | 'swirl' | 'eclipse' | 'plume' | 'aurora' | 'rays' | 'horizon'
+export type BackgroundId = 'mist' | 'chrome' | 'warp' | 'neural' | 'swirl' | 'eclipse' | 'plume' | 'aurora' | 'rays' | 'horizon' | 'grass'
 export type EffectId = 'still' | 'glitch' | 'hologram' | 'crt'
 export type Provider = 'discord' | 'x' | 'google' | 'twitch'
 export type StampId = 'fanbase' | 'propr' | 'trigr'
@@ -117,6 +117,7 @@ export const BACKGROUNDS: Background[] = [
   { id: 'aurora', name: 'Aurora' },
   { id: 'rays', name: 'Rays' },
   { id: 'horizon', name: 'Event horizon' },
+  { id: 'grass', name: 'Touch grass' },
 ]
 
 export type Effect = { id: EffectId; name: string }
@@ -446,7 +447,7 @@ export function usePersonalizations() {
   return {
     data: {
       finishes: rare(FINISHES).map((f) => ({ ...f, ...st.looks[f.id], equipped: s.equipped === f.id })),
-      backgrounds: rare(BACKGROUNDS).map((b) => ({ ...b, ...st.looks[b.id], equipped: s.card?.background === b.id })),
+      backgrounds: rare(BACKGROUNDS).filter((b) => !HIDDEN.includes(b.id) || st.looks[b.id].owned).map((b) => ({ ...b, ...st.looks[b.id], equipped: s.card?.background === b.id })),
       effects: rare(EFFECTS).map((e) => ({ ...e, ...st.looks[e.id], equipped: (s.card?.effect ?? 'still') === e.id })),
     },
     isLoading: false,

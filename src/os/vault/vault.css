@@ -1985,6 +1985,16 @@
   background: #08080b;
 }
 
+.vu-secret {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  font-weight: 600;
+  font-size: 14px;
+  color: #fff;
+}
+
 .vu-item.is-owned .vu-swatch,
 .vu-try:hover .vu-swatch,
 .vu-try:focus-visible .vu-swatch {

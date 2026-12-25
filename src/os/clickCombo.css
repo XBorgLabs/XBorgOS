@@ -8,17 +8,17 @@
   height: 0;
   pointer-events: none;
   --ink: #fff;
-  --size: 15px;
+  --size: 17px;
   --halo: 0px;
 }
 
 /* White, then lilac, violet, pink, orange and gold, larger each time. */
-.combo[data-step='1'] { --ink: #cfc6ff; --size: 17px; --halo: 6px; }
-.combo[data-step='2'] { --ink: #a897ff; --size: 19px; --halo: 9px; }
-.combo[data-step='3'] { --ink: #ff8fd8; --size: 22px; --halo: 12px; }
-.combo[data-step='4'] { --ink: #ff8a4c; --size: 25px; --halo: 16px; }
-.combo[data-step='5'] { --ink: #ffd24a; --size: 29px; --halo: 20px; }
-.combo[data-step='6'] { --ink: #ff5a5a; --size: 34px; --halo: 26px; }
+.combo[data-step='1'] { --ink: #cfc6ff; --size: 21px; --halo: 6px; }
+.combo[data-step='2'] { --ink: #a897ff; --size: 25px; --halo: 9px; }
+.combo[data-step='3'] { --ink: #ff8fd8; --size: 29px; --halo: 12px; }
+.combo[data-step='4'] { --ink: #ff8a4c; --size: 33px; --halo: 16px; }
+.combo[data-step='5'] { --ink: #ffd24a; --size: 37px; --halo: 20px; }
+.combo[data-step='6'] { --ink: #ff5a5a; --size: 42px; --halo: 26px; }
 /* Then deadpan: small, grey and still. */
 .combo[data-step='7'],
 .combo[data-step='8'],
@@ -26,6 +26,8 @@
 .combo[data-step='11'] { --ink: #c9c9d2; --size: 14px; }
 .combo[data-step='9'] { --ink: #ff9c9c; --size: 16px; --halo: 6px; }
 .combo[data-step='12'] { --ink: #ffd24a; --size: 26px; --halo: 26px; }
+/* Grass green, for the one that hands some over. */
+.combo[data-step='13'] { --ink: #8fe36b; --size: 24px; --halo: 26px; }
 
 .combo-word {
   position: absolute;
@@ -66,7 +68,7 @@
 
 /* From Unstoppable up it will not sit still between clicks either. */
 @media (prefers-reduced-motion: no-preference) {
-  .combo.is-on:is([data-step='4'], [data-step='5'], [data-step='6'], [data-step='12']) .combo-word {
+  .combo.is-on:is([data-step='4'], [data-step='5'], [data-step='6'], [data-step='12'], [data-step='13']) .combo-word {
     animation: combo-shake 0.22s linear infinite;
   }
 }
