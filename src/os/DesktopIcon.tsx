@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { ChompFolder } from './chomp/ChompIcon'
 
-export type DesktopItemKind = 'docs' | 'changelog' | 'readme' | 'secret'
+export type DesktopItemKind = 'docs' | 'changelog' | 'readme' | 'secret' | 'chomp'
 
 type Sheet = { src: string; left: number; top: number; w: number; h: number; rotate: number; card?: boolean }
 
@@ -100,7 +101,11 @@ export default function DesktopIcon({
       onFocus={onSelect}
       onBlur={onBlur}
     >
-      {kind === 'readme' || kind === 'secret' ? (
+      {kind === 'chomp' ? (
+        <span className="os-file os-chomp-file" aria-hidden="true">
+          <ChompFolder />
+        </span>
+      ) : kind === 'readme' || kind === 'secret' ? (
         <span className="os-file" aria-hidden="true">
           <span className="os-sheet-paper">
             <img src="/os/readme-file.svg" alt="" width={64} height={82} draggable={false} />

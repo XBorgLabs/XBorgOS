@@ -1,0 +1,54 @@
+/* The call beside the cursor when someone clicks fast. */
+.combo {
+  position: fixed;
+  z-index: 2147483000;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  --glow: 0;
+}
+
+.combo[data-step='1'] { --glow: 0.25; }
+.combo[data-step='2'] { --glow: 0.45; }
+.combo[data-step='3'] { --glow: 0.65; }
+.combo[data-step='4'] { --glow: 0.85; }
+.combo[data-step='5'] { --glow: 1; }
+
+.combo-word {
+  position: absolute;
+  left: 58px;
+  top: 4px;
+  transform-origin: 0 50%;
+  font-weight: 700;
+  font-size: calc(14px + var(--glow) * 8px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: color-mix(in srgb, #fff, #b3a6ff calc(var(--glow) * 100%));
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 2px calc(4px + var(--glow) * 18px) rgba(133, 114, 252, calc(0.3 + var(--glow) * 0.7));
+  opacity: 0;
+  transition: opacity 0.25s, font-size 0.2s;
+}
+
+.combo.is-on .combo-word {
+  opacity: 1;
+  transition-duration: 0.06s, 0.2s;
+}
+
+.combo.is-left .combo-word {
+  left: auto;
+  right: 18px;
+  transform-origin: 100% 50%;
+}
+
+.combo-spark {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #b3a6ff;
+}

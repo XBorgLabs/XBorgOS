@@ -1,0 +1,1470 @@
+/* ---------- Notch ---------- */
+
+.os-notch {
+  --notch-shoulder: 8px;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  text-shadow: none;
+}
+
+/* Hangs from the screen edge: square on top, rounded below, no rim. */
+.os-notch-island {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  border-radius: 0;
+  transition: box-shadow 0.3s;
+}
+
+.os-notch-island.is-open {
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9);
+}
+
+/* The concave fillets where the notch meets the top edge. Each reaches 1px
+   under the island so no seam shows while the width springs. */
+.os-notch-shoulder {
+  position: absolute;
+  top: 0;
+  width: calc(var(--notch-shoulder) + 1px);
+  height: var(--notch-shoulder);
+  pointer-events: none;
+}
+
+.os-notch-shoulder.is-left {
+  right: calc(100% - 1px);
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--notch-shoulder) - 0.5px),
+    #000 var(--notch-shoulder)
+  );
+}
+
+.os-notch-shoulder.is-right {
+  left: calc(100% - 1px);
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--notch-shoulder) - 0.5px),
+    #000 var(--notch-shoulder)
+  );
+}
+
+.os-notch-rest,
+.os-notch-moment,
+.os-notch-nudge,
+.os-notch-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  transform-origin: 50% 0;
+}
+
+/* Same height as the menu bar, so its text sits on the bar's line. */
+.os .os-notch-rest {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 14px;
+  color: #fff;
+}
+
+.os .os-notch-rest.is-out {
+  justify-content: center;
+  padding: 0 14px;
+}
+
+.os-notch-day {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.os-notch-count {
+  margin-left: auto;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.os .os-notch-moment {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 22px 0 16px;
+  color: #fff;
+  text-align: left;
+}
+
+/* Signed out: the notch is the way in. */
+.os-notch-who {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  background: #8572fc;
+  display: grid;
+  place-items: center;
+}
+
+.os-notch-to {
+  margin-left: -4px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.os-notch-panel.is-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 22px 20px 20px;
+  text-align: center;
+}
+
+.os-signin-box {
+  width: 100%;
+}
+
+/* A wallet connected before signing in. */
+.os-signin-wallet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 9px 9px 9px 14px;
+  border-radius: 12px;
+  background: rgba(133, 114, 252, 0.24);
+  text-align: left;
+}
+
+.os-signin-wallet-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+}
+
+.os-signin-wallet-text span:last-child {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.os .os-signin-drop {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: none;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.15s;
+}
+
+.os .os-signin-drop:hover,
+.os .os-signin-drop:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.os-signin-save {
+  margin: 16px 0 -4px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.os .os-signin .is-wide {
+  grid-column: 1 / -1;
+  gap: 10px;
+  height: 46px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* The other ways in, quieter: just their marks. */
+.os .os-signin .os-signin-icon {
+  height: 38px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.os .os-signin .os-signin-icon:hover,
+.os .os-signin .os-signin-icon:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.os-wallet-pick img {
+  border-radius: 5px;
+}
+
+.os-signin {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.os .os-signin button {
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 6px;
+  transition: background 0.15s;
+}
+
+.os .os-signin button:hover,
+.os .os-signin button:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* The one to press. */
+.os .os-signin .os-signin-main {
+  grid-column: 1 / -1;
+  gap: 10px;
+  height: 46px;
+  background: #fff;
+  color: #0b0b0f;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.os .os-signin .os-signin-main:hover,
+.os .os-signin .os-signin-main:focus-visible {
+  background: #e3deff;
+}
+
+.os-signin-note {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.vq.vq-locked {
+  gap: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(340px, 100%);
+  min-height: 300px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.vq-locked .vq-title,
+.vq-locked .vq-blurb {
+  margin: 0;
+}
+
+.vq-locked .vq-title {
+  font-size: 20px;
+}
+
+.vq-locked .vq-blurb {
+  margin-top: 6px;
+}
+
+/* Smaller while signed out, so every way in fits without scrolling. */
+.vd-box.is-small {
+  zoom: 0.72;
+}
+
+.vd-foot.is-signin {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+}
+
+/* A new quest is out. */
+.os .os-notch-nudge {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 18px;
+  color: #fff;
+  text-align: left;
+}
+
+/* What the notch says is pinned to its left edge, so it moves with the edge
+   while the width springs. */
+.os .os-notch-nudge,
+.os .os-notch-moment {
+  box-sizing: border-box;
+  margin-inline: 0;
+  right: auto;
+  white-space: nowrap;
+}
+
+/* The hidden copy that says how wide the notch needs to be. */
+.os .os-notch-sizer {
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.os-notch-nudge .os-notch-xp {
+  margin-left: 4px;
+}
+
+.os .os-notch-nudge:focus-visible {
+  outline: none;
+}
+
+.os-notch-dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.os-notch-dot span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #8572fc;
+}
+
+.os-notch-nudge-text {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.os-notch-nudge-text span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.os-notch-new {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: #8572fc;
+  color: #fff;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.os-notch-moment-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.os-notch-moment-ring .os-icon-check {
+  position: absolute;
+}
+
+.os-notch-tile {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 14px;
+  background: #8572fc;
+  display: grid;
+  place-items: center;
+}
+
+.os-notch-moment-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.os-notch-moment-title {
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.os-notch-moment-detail {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.os-notch-xp {
+  margin-left: auto;
+  flex: none;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  color: #cfc7ff;
+}
+
+.os-ring {
+  flex: none;
+  display: block;
+}
+
+.os-ring-label {
+  fill: #fff;
+  font-family: Geist, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.os-notch-head .os-ring-label {
+  font-size: 16px;
+}
+
+.os-notch-panel {
+  padding: 18px 20px 16px;
+  box-sizing: border-box;
+  color: #fff;
+  white-space: normal;
+  cursor: auto;
+}
+
+.os-notch-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.os-notch-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.os-notch-title {
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.os-notch-sub {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.os .os-notch-close {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.1);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  transition: background 0.15s;
+}
+
+.os .os-notch-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* ---------- Contribution graph ---------- */
+/* A square a day, a column a week, lit in the accent by what was done. */
+.cg {
+  --cg-gap: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cg-months,
+.cg-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cg-weeks), minmax(0, 1fr));
+  column-gap: var(--cg-gap);
+}
+
+.cg-months {
+  height: 13px;
+  font-size: 10.5px;
+  line-height: 13px;
+  color: rgba(255, 255, 255, 0.45);
+  white-space: nowrap;
+}
+
+.cg.has-weekdays .cg-months {
+  margin-left: 30px;
+}
+
+.cg-body {
+  display: flex;
+  gap: 6px;
+}
+
+.cg-wd {
+  width: 24px;
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  row-gap: var(--cg-gap);
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.cg-wd span {
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.cg-grid {
+  flex: 1;
+  min-width: 0;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  row-gap: var(--cg-gap);
+}
+
+.cg-cell {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.cg-cell[data-l='1'] {
+  background: rgba(133, 114, 252, 0.3);
+}
+
+.cg-cell[data-l='2'] {
+  background: rgba(133, 114, 252, 0.55);
+}
+
+.cg-cell[data-l='3'] {
+  background: rgba(133, 114, 252, 0.82);
+}
+
+.cg-cell[data-l='4'] {
+  background: #a999ff;
+  box-shadow: 0 0 6px rgba(133, 114, 252, 0.55);
+}
+
+/* A day a shield covered: striped, held but not lit. */
+.cg-cell.is-shield {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.26) 0 1.5px, rgba(255, 255, 255, 0.07) 1.5px 3.5px);
+}
+
+.cg-cell.is-ahead {
+  visibility: hidden;
+}
+
+/* The squares light up from the oldest week to this one. */
+.cg-grid .cg-cell {
+  animation: cg-in 0.36s var(--os-ease) backwards;
+  animation-delay: calc(var(--c) * 7ms);
+}
+
+.cg-grid .cg-cell:hover {
+  filter: brightness(1.35);
+}
+
+/* Today pops whenever it gets brighter. */
+.cg-grid .cg-cell.is-today {
+  animation: cg-pop 0.5s var(--os-ease) backwards;
+}
+
+@keyframes cg-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes cg-pop {
+  0% {
+    transform: scale(0.5);
+  }
+  55% {
+    transform: scale(1.35);
+  }
+}
+
+.cg-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 16px;
+}
+
+.cg-read {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+
+.cg-legend {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.cg-legend .cg-cell {
+  width: 10px;
+}
+
+.cg-legend-t {
+  margin: 0 3px;
+}
+
+.cg-legend-t.is-shield {
+  margin-right: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-grid .cg-cell,
+  .cg-grid .cg-cell.is-today {
+    animation: none;
+  }
+}
+
+.os-notch-graph {
+  margin-top: 18px;
+}
+
+/* ---------- Today's three, all in ---------- */
+.os-done {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(100deg, rgba(133, 114, 252, 0.3), rgba(133, 114, 252, 0.1) 70%);
+}
+
+.os-done-cells {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 14px);
+  gap: 3px;
+}
+
+/* Three squares lit, like three more days in the graph. */
+.os-done-cells > span {
+  height: 14px;
+  border-radius: 4px;
+  background: #8572fc;
+  animation: cg-pop 0.5s var(--os-ease) backwards;
+}
+
+.os-done-cells > span:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.os-done-cells > span:nth-child(3) {
+  background: #a999ff;
+  box-shadow: 0 0 8px rgba(133, 114, 252, 0.6);
+  animation-delay: 0.16s;
+}
+
+.os-done-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.os-done-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.os-done-names {
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.os-done-xp {
+  margin-left: auto;
+  flex: none;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: #d9d3ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-done-cells > span {
+    animation: none;
+  }
+}
+
+.os-notch-eyebrow,
+.vq-eyebrow {
+  margin: 18px 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.os-notch-quests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* A quest row, shared by the notch and the quest log. */
+.os .os-qrow {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.os .os-qrow.is-go {
+  transition: background 0.15s;
+}
+
+.os .os-qrow.is-go:hover,
+.os .os-qrow.is-go:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.os .os-qrow.is-go:active {
+  transform: scale(0.99);
+}
+
+/* A quest's square: empty until done, then lit like a day in the graph. */
+.os-qdot {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.os-qdot.is-done {
+  background: #8572fc;
+}
+
+.os-qdot .os-icon-check {
+  width: 10px;
+  height: 8px;
+}
+
+.os-qrow-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.os-qrow-name {
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.os-qrow.is-locked {
+  opacity: 0.5;
+}
+
+.os-qrow.is-done .os-qrow-name {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.os-qrow.is-done .os-qrow-xp {
+  color: #b9adff;
+}
+
+.os-qrow-note {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.os-qrow-xp {
+  margin-left: auto;
+  flex: none;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.os-qrow-chip {
+  margin-left: auto;
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(133, 114, 252, 0.16);
+  font-size: 12px;
+  font-weight: 500;
+  color: #cfc7ff;
+}
+
+.os-qrow.is-done .os-qrow-chip {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.os-notch-next {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(133, 114, 252, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(133, 114, 252, 0.35);
+  font-size: 13px;
+  color: #d9d3ff;
+}
+
+.os-notch-next svg {
+  flex: none;
+}
+
+.os-notch-next-in {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: rgba(217, 211, 255, 0.65);
+}
+
+.os-notch-foot {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.os-notch-foot .os-demo-badge {
+  margin: 0;
+}
+
+.os-notch-shields {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.os .os-notch-all {
+  margin-left: auto;
+  height: 30px;
+  padding: 0 10px 0 12px;
+  border-radius: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-weight: 500;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+
+.os .os-notch-all:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 899px) {
+  /* The menu bar keeps its ends; the notch drops its count to fit between. */
+  .os .os-notch-rest {
+    padding-right: 14px;
+  }
+}
+
+/* ---------- Notch focus ---------- */
+/* The notch grows under keyboard focus instead of drawing an outline. */
+.os .os-notch-rest:focus-visible,
+.os .os-notch-moment:focus-visible {
+  outline: none;
+}
+
+.os-notch-rest:focus-visible .os-notch-count {
+  color: #fff;
+}
+
+.os .os-notch-panel :focus-visible {
+  outline-color: rgba(185, 173, 255, 0.9);
+  outline-offset: 2px;
+}
+
+.os-notch-tile.is-quiet {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ---------- Predictions ---------- */
+
+.os-call {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.os-call-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.os-call-k {
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #b9adff;
+}
+
+.os-call-when {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.os-call-q {
+  margin: 6px 0 12px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.os-call-opts {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.os .os-call-opt {
+  position: relative;
+  overflow: hidden;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-weight: 500;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+
+.os .os-call-opt:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.os .os-call-opt:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Focus brightens the option; no ring around it. */
+.os .os-call .os-call-opt:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.os .os-call .os-call-opt:focus-visible .os-call-fill {
+  filter: brightness(1.3);
+}
+
+.os .os-call-opt:disabled {
+  cursor: default;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.os-call.is-picked .os-call-opt {
+  justify-content: space-between;
+}
+
+.os-call.is-picked .os-call-opt:disabled {
+  color: #fff;
+}
+
+/* After a pick each option fills to its share; yours in the accent. */
+.os-call-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: rgba(255, 255, 255, 0.08);
+  transition: transform 0.7s var(--os-ease);
+  pointer-events: none;
+}
+
+.os-call-opt.is-on .os-call-fill {
+  background: rgba(133, 114, 252, 0.6);
+}
+
+.os-call-label {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os-call-pct {
+  position: relative;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.os-call-foot {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.os-call-sample {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.vq .os-call {
+  margin-top: 0;
+}
+
+.vq .os-call + .os-call {
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-call-fill {
+    transition: none;
+  }
+}
+
+/* ---------- Vault tabs ---------- */
+/* Card and Quests, centred in the Vault's title bar. */
+.os-win-vault .os-win-bar {
+  position: relative;
+}
+
+.vt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.os .vt-tab {
+  height: 28px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  transition: background 0.15s, color 0.15s;
+}
+
+.os .vt-tab:hover {
+  color: #fff;
+}
+
+.os .vt-tab.is-on {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.vt-panel > * {
+  animation: vt-in 0.24s var(--os-ease) backwards;
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-panel > * {
+    animation: none;
+  }
+}
+
+/* ---------- Quests tab ---------- */
+
+/* The Vault fits above the dock; on the Quests tab the chapter pane scrolls
+   inside it while the card tab scrolls as a whole. */
+.vq {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+}
+
+@media (min-width: 900px) {
+  .os-win-vault.is-quests .os-win-body,
+  .os-win-vault.is-unlocks .os-win-body {
+    overflow: hidden;
+    padding-bottom: 8px;
+  }
+
+  .os-win-vault.is-quests .vt-panel,
+  .os-win-vault.is-unlocks .vt-panel,
+  .os-win-vault.is-quests .vq {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* The title bar switch: filled when chosen, no ring on focus. */
+.os .vt-tab:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.os .vt-tab.is-on:focus-visible {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* The top of the Quests tab: the holder's year of contributions, with the
+   streak and level above it. */
+.vq-profile {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.vq-profile-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.vq-streak-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.vq-profile-shields {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--os-ink-3);
+}
+
+.vq-level {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.vq-level-n {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.vq-level .vq-bar {
+  width: 120px;
+  flex: none;
+}
+
+.vq-bar {
+  position: relative;
+  display: block;
+  flex: 1;
+  max-width: 240px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.vq-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #8572fc;
+  transition: width 0.6s var(--os-ease);
+}
+
+.vq-bar-thin {
+  /* In a column, the bar's own flex would collapse it to nothing. */
+  flex: none;
+  max-width: none;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.vq-level-xp {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--os-ink-3);
+}
+
+.vq-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 24px;
+  min-height: 0;
+}
+
+.vq-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.os .vq-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: left;
+  color: #fff;
+  transition: background 0.15s;
+}
+
+.os .vq-chapter:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.os .vq-chapter.is-on {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.os .vq-chapter:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.vq-chapter-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.vq-chapter-count {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--os-ink-3);
+}
+
+.vq-pane {
+  min-width: 0;
+  padding: 0 16px 24px 0;
+}
+
+.vq-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.vq-blurb {
+  margin: 6px 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--os-ink-3);
+}
+
+.vq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vq-hint {
+  color: rgba(255, 255, 255, 0.7);
+  font-style: italic;
+}
+
+.vq-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.vq-gate .vq-bar {
+  max-width: none;
+}
+
+.vq-gate-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.vq-gate-n {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.vq-gate-next {
+  font-size: 12.5px;
+  color: var(--os-ink-3);
+}
+
+.os .vq-open {
+  margin-top: 14px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #fff;
+  color: #0b0b0f;
+  font-weight: 600;
+  font-size: 14px;
+  transition: transform 0.15s var(--os-ease);
+}
+
+.os .vq-open:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 899px) {
+  .os-win-vault .os-win-body {
+    padding-inline: 20px;
+  }
+}
+
+@media (max-width: 699px) {
+  /* Phones: the switch takes its own row under the title. */
+  .os-win-vault .os-win-bar {
+    flex-wrap: wrap;
+    row-gap: 14px;
+  }
+
+  .os-win-vault .os-demo-badge {
+    white-space: nowrap;
+  }
+
+  .vt {
+    position: static;
+    order: 10;
+    width: 100%;
+    transform: none;
+  }
+
+  .os .vt-tab {
+    flex: 1;
+  }
+
+  .vq-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .vq-chapters {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    margin: 0 -4px;
+    padding: 0 4px 4px;
+    scrollbar-width: none;
+  }
+
+  .os .vq-chapter {
+    flex: none;
+    min-width: 132px;
+  }
+}
+
+/* The card tab sits in the middle of the Vault's height. */
+@media (min-width: 900px) {
+  .os-win-vault.is-card .vt-panel {
+    margin-block: auto;
+  }
+}
+
+/* The launch drop keeps the width it was drawn at. */
+.os-win-vault.is-drops .vd {
+  width: 100%;
+  max-width: 560px;
+}
+
+@media (max-width: 699px) {
+  .os .vt-tab {
+    padding: 0 6px;
+    font-size: 12.5px;
+  }
+}
