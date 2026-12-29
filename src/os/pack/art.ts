@@ -1,5 +1,4 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import hero from './chomp.png'
 
 // Everything printed on the pack and its cards, drawn here so it stays sharp.
 // Own artwork only: the XBorg mark, the Propr mark and Chomp.
@@ -258,7 +257,8 @@ function picture(src: string) {
 
 // The stand in for a real collectible: a Chomp trading card.
 export async function chompPrint(): Promise<Print> {
-  const img = await picture(hero)
+  // By path, not imported: an import would copy the picture into the real build.
+  const img = await picture('/src/os/pack/chomp.png')
   return card((g, f) => {
     g.fillStyle = '#1d1a33'
     g.fillRect(0, 0, CW, CH)
