@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  Fragment,
   Suspense,
   lazy,
   useCallback,
@@ -197,6 +198,10 @@ function skippedCard(userId: string, now?: boolean): boolean {
     return false
   }
 }
+
+// MOCK, not built: the pack opening, on the dev server with ?pack=tear, heat or quiet.
+const PackMock = import.meta.env.DEV && new URLSearchParams(window.location.search).has('pack') ? lazy(() => import('./pack/PackMock')) : null
+const PackInline = PackMock ? lazy(() => import('./pack/PackInline')) : Fragment
 
 export default function Desktop({
   screen,
@@ -806,7 +811,9 @@ export default function Desktop({
             ) : vaultTab === 'unlocks' ? (
               <UnlocksContent onTry={showLook} onGo={trackGo} />
             ) : vaultTab === 'season' ? (
-              <SeasonContent key={linking} linking={linking > 0} onStake={openStake} onSignIn={() => setForge({ replay: false })} onQuests={() => trackGo('community')} />
+              <PackInline>
+                <SeasonContent key={linking} linking={linking > 0} onStake={openStake} onSignIn={() => setForge({ replay: false })} onQuests={() => trackGo('community')} />
+              </PackInline>
             ) : (
               <QuestsContent key={`${questStart}${questN}`} start={questStart} onGo={questGo} />
             )}
@@ -1049,6 +1056,12 @@ export default function Desktop({
             setForge(null)
           }}
         />
+      ) : null}
+
+      {PackMock && booted ? (
+        <Suspense fallback={null}>
+          <PackMock onQuiet={() => openVault({ tab: 'season' })} />
+        </Suspense>
       ) : null}
 
       {menu ? <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} /> : null}
