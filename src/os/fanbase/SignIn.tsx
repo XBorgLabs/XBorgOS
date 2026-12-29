@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PROVIDERS, fmt } from '../vault/holder'
-import { shortAddress, useAccount } from './account'
+import { missing, retry, shortAddress, useAccount } from './account'
 import { beginLogin, lastProvider, type LoginProvider, type ReturnTo } from './client'
 import { connectGuest, forgetGuest, useGuest, type Found } from './guest'
 import ProviderMark from './ProviderMark'
@@ -75,6 +75,11 @@ export default function SignIn({ to }: { to: ReturnTo }) {
         <p className="os-signin-note" role="status">
           {note}
         </p>
+      ) : null}
+      {error && !trouble && missing() ? (
+        <button type="button" className="vv-ghost" onClick={retry}>
+          Try again
+        </button>
       ) : null}
     </div>
   )

@@ -20,7 +20,7 @@ const STEPS = [
   { at: 40, say: 'Godlike', power: 6 },
   { at: 60, say: 'Beyond godlike', power: 8 },
   { at: 90, say: '...ok', power: 0 },
-  { at: 135, say: 'you good?', power: 0 },
+  { at: 135, say: 'this isn\'t even a button', power: 0 },
   { at: 200, say: 'the mouse has a family', power: 2 },
   { at: 290, say: 'HR would like a word', power: 0 },
   { at: 400, say: 'we ran out of words at 60', power: 0 },

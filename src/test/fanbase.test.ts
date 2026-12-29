@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { shortHandle, toQuest } from '../os/fanbase/account'
-import { takeCallback } from '../os/fanbase/client'
+import { patiently, shortHandle, toQuest } from '../os/fanbase/account'
+import { ApiError, takeCallback } from '../os/fanbase/client'
 import { newQuests } from '../os/fanbase/fresh'
 import { attachAccount, cardFingerprint, chooseBackground, detachAccount, forgeCard, holderNow, reportActivity } from '../os/vault/holder'
 import { openQuesting, track, visit } from '../os/vault/quests'
@@ -112,5 +112,18 @@ describe('the saved card', () => {
     const look = { handle: 'sam', finish: 'gold', background: 'plume', effect: 'crt' }
     expect(readLook({ ...look, user_id: 'someone' })).toEqual(look)
     for (const bad of [null, {}, { ...look, finish: 'diamond' }, { ...look, handle: '<b>' }, { ...look, handle: 'x'.repeat(19) }]) expect(readLook(bad)).toBeNull()
+  })
+})
+
+describe('asking again', () => {
+  it('tries a dropped request again, but takes a refusal as the answer', async () => {
+    let n = 0
+    expect(await patiently(async () => { if (++n < 3) throw new TypeError('dropped'); return 'ok' }, [0, 0, 0])).toBe('ok')
+    n = 0
+    await expect(patiently(async () => { n++; throw new ApiError(403, null) }, [0, 0, 0])).rejects.toThrow('403')
+    expect(n).toBe(1)
+    n = 0
+    await expect(patiently(async () => { n++; throw new ApiError(503, null) }, [0, 0])).rejects.toThrow('503')
+    expect(n).toBe(3)
   })
 })
