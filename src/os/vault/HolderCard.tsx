@@ -1,9 +1,13 @@
 import { useReducedMotion } from 'motion/react'
-import { useRef, type CSSProperties, type MutableRefObject, type PointerEvent } from 'react'
+import { useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent } from 'react'
 import CardEffect from './CardEffect'
 import CardWallpaper, { materialFor, type FieldLive } from './CardWallpaper'
 import MaterialAura from './MaterialAura'
-import { BACKGROUNDS, SEASON, STAMPS, finish, fmt, fmtDate, type BackgroundId, type EffectId, type FinishId, type Standing, type StampId } from './holder'
+import { LIVE_SEASON, boostAt } from './perks'
+import Fire from '../apex/Fire'
+import Plates from '../apex/Plates'
+import { useLit } from '../apex/lit'
+import { BACKGROUNDS, STAMPS, finish, fmt, fmtDate, type BackgroundId, type EffectId, type FinishId, type Standing, type StampId } from './holder'
 
 // The holder card. The frame is the finish's material; the whole glass is the
 // background's animated wallpaper (or, for Gold leaf and Obsidian, their own
@@ -14,6 +18,7 @@ import { BACKGROUNDS, SEASON, STAMPS, finish, fmt, fmtDate, type BackgroundId, t
 // and everything shows.
 
 export default function HolderCard({
+  level,
   finishId,
   background,
   effect,
@@ -29,6 +34,7 @@ export default function HolderCard({
   className,
   label,
 }: {
+  level: number
   finishId: FinishId
   background: BackgroundId
   effect?: EffectId
@@ -46,6 +52,16 @@ export default function HolderCard({
   label?: string
 }) {
   const reduce = useReducedMotion()
+  // Prometheus brings its own glass. Not in the forge, which lights that itself.
+  const apex = finishId === 'prometheus' && !live
+  // So does the Chestplate. On someone who holds a Prometheus too, the fire
+  // burns in its seams: the piece was made to be worn on one.
+  const plate = finishId === 'chestplate' && !live
+  const lit = useLit()
+  const forged = plate && lit
+  const [turned, setTurned] = useState(flipped)
+  if (flipped && !turned) setTurned(true)
+  const boost = boostAt(level)
   const f = finish(finishId)
   const root = useRef<HTMLDivElement>(null)
   // The glass is the background's wallpaper, whatever the finish. Gold leaf
@@ -83,7 +99,7 @@ export default function HolderCard({
   const said =
     label ??
     (holder
-      ? `${handle}, ${f.name} standing. ${fmt(st.days)} days held, ${st.weeks} weeks, ${st.stakedWeeks} staked, gate ${st.gate} of ${SEASON.gates}.`
+      ? `${handle}, ${f.name} standing. ${fmt(st.days)} days held, ${st.weeks} weeks, ${st.stakedWeeks} staked, level ${level}, ${boost}% season boost.`
       : `${handle}, ${f.name} card.`)
 
   return (
@@ -92,6 +108,8 @@ export default function HolderCard({
       className={`hc${flipped ? ' is-flipped' : ''}${className ? ` ${className}` : ''}`}
       style={style}
       data-finish={f.id}
+      data-apex={apex || undefined}
+      data-plate={plate ? (forged ? 'forged' : 'plain') : undefined}
       data-material={material ?? undefined}
       data-bg={background}
       data-fx={fx ?? undefined}
@@ -117,22 +135,24 @@ export default function HolderCard({
           <span className="hc-face hc-front" aria-hidden="true">
             <span className="hc-frame" />
             <span className="hc-glass">
-              <CardWallpaper look={background} lit={f.lit} finish={f.id} count={st.weeks} staked={st.stakedWeeks} live={live} />
+              {forged ? <Fire height={1.1} calm className="apex-card" /> : null}
+              {plate ? <Plates forged={forged} host={root} className="plate-card" /> : apex ? <Fire height={0.62} calm className="apex-card" /> : <CardWallpaper look={background} lit={f.lit} finish={f.id} count={st.weeks} staked={st.stakedWeeks} live={live} />}
               <span className="hc-scrim" />
               <span className="hc-glare" />
               <span className="hc-over">
                 <span className="hc-head">
-                  <span>XBorg · Holder</span>
-                  <span>{bgName}</span>
+                  <span>XBorg · {apex ? 'Prometheus' : plate ? 'Chestplate' : 'Holder'}</span>
+                  <span>{apex ? 'Fire' : forged ? 'Forged' : plate ? 'Plates' : bgName}</span>
                 </span>
                 <span className="hc-centre">
-                  <span className="hc-label">Days held</span>
-                  <span className="hc-days">{fmt(st.days)}</span>
-                  <span className="hc-since">{holder ? `since ${fmtDate(st.facts.since)}` : 'no wallet proven'}</span>
+                  {/* Without a wallet there are no days to count, so the level leads. */}
+                  <span className="hc-label">{holder ? 'Days held' : 'Level'}</span>
+                  <span className="hc-days">{fmt(holder ? st.days : level)}</span>
+                  <span className="hc-since">{holder ? `since ${fmtDate(st.facts.since)}` : 'link a wallet to count days'}</span>
                   <span className="hc-stats">
-                    <Stat value={String(st.weeks)} label="Weeks" />
-                    <Stat value={String(st.stakedWeeks)} label="Staked" />
-                    <Stat value={`${st.gate}/${SEASON.gates}`} label="Gate" />
+                    <Stat value={String(level)} label="Level" />
+                    <Stat value={boost ? `+${boost}%` : '0%'} label="Boost" />
+                    <Stat value={String(LIVE_SEASON.number)} label="Season" />
                   </span>
                 </span>
                 <span className="hc-plate">
@@ -165,6 +185,9 @@ export default function HolderCard({
           <span className="hc-face hc-back" aria-hidden="true">
             <span className="hc-frame" />
             <span className="hc-glass hc-record">
+              {/* Behind the cut mark, like a furnace. Once turned over it stays lit. */}
+              {(apex || forged) && turned ? <Fire height={0.7} calm className="apex-back" /> : null}
+              {plate && !forged && turned ? <Plates molten className="apex-back" /> : null}
               <span className="hc-cut">
                 <XMark />
               </span>
@@ -184,7 +207,7 @@ export default function HolderCard({
                     <Row k="Days held" v={fmt(st.days)} />
                     <Row k="Weeks staked" v={`${st.stakedWeeks} of ${st.weeks}`} />
                     {st.facts.rows.slice(0, 2).map(([k, v]) => <Row key={k} k={k} v={v} />)}
-                    <Row k={SEASON.name} v={`Gate ${st.gate} of ${SEASON.gates}`} />
+                    <Row k="Season boost" v={boost ? `+${boost}%` : 'None yet'} />
                     {st.facts.rows.slice(2).map(([k, v]) => <Row key={k} k={k} v={v} />)}
                   </>
                 ) : (

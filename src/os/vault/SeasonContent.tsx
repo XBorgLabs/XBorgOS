@@ -1,188 +1,159 @@
-import { useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
-import { SEASON, equip, finish, skipAhead, standing, useBattlepassProgress, useHolderState } from './holder'
+import { useState } from 'react'
+import ScrollArea from '../ScrollArea'
+import WalletButton from '../fanbase/WalletButton'
+import { shortAddress, useAccount } from '../fanbase/account'
+import { useLinkWallet } from '../fanbase/LinkWallet'
+import { useEarn, worth } from '../stake/earn'
+import { fmt, standing, useHolderState } from './holder'
+import { IconCheck } from './Notch'
+import { LIVE_SEASON, PERKS, boostAt, nextPerk } from './perks'
+import { useQuestBoard } from './quests'
 
-// Season 20: thirty gates that fill from days held. Nothing to press, nothing
-// to keep up with; the strip moves on its own. Drawn with the same Bayer
-// dither as the card so the two read as one system. In the SDK this is a
-// battlepass whose tiers are check level quests.
+// The monthly XBG season, and what your level does for it: the boost you have,
+// what it is worth on a pledge, and what is left to do to get a share. Pledging
+// itself happens in the Stake window. The boost is a draft; the rest is live.
 
-const GATE_W = 6
-const GAP = 2
-const CW = SEASON.gates * (GATE_W + GAP) - GAP
-const CH = 34
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-const MARKS = new Set(SEASON.marks.map((m) => m.gate))
+const PLEDGES = [10_000, 100_000, 1_000_000]
+const BOOSTS = PERKS.filter((p) => p.boost)
 
-function GateStrip({ value, lit, onHover }: { value: number; lit: string; onHover: (gate: number | null) => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const reduce = useReducedMotion()
-  const shown = useRef(reduce ? value : 0)
-  const target = useRef(value)
-  target.current = value
-
-  useEffect(() => {
-    const ctx = canvas.current?.getContext('2d')
-    if (!ctx) return
-    const img = ctx.createImageData(CW, CH)
-    const d = img.data
-    const R0 = parseInt(lit.slice(1, 3), 16)
-    const G0 = parseInt(lit.slice(3, 5), 16)
-    const B0 = parseInt(lit.slice(5, 7), 16)
-    let raf = 0
-    let last = performance.now()
-    const draw = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000)
-      last = now
-      const goal = target.current
-      if (reduce) shown.current = goal
-      else {
-        const step = Math.max(0.6, Math.abs(goal - shown.current) * 2.2) * dt
-        shown.current = goal > shown.current ? Math.min(goal, shown.current + step) : Math.max(goal, shown.current - step)
-      }
-      const v = shown.current
-      const full = Math.floor(v)
-      const part = v - full
-      for (let y = 0; y < CH; y++)
-        for (let x = 0; x < CW; x++) {
-          const g = Math.floor(x / (GATE_W + GAP))
-          const inGap = x % (GATE_W + GAP) >= GATE_W
-          const top = y < 4
-          let lvl = 0
-          if (!inGap) {
-            if (top) lvl = MARKS.has(g + 1) ? (g < full ? 1.6 : 0.5) : 0
-            else if (g < full) lvl = 1
-            else if (g === full && part > 0) {
-              const fillY = CH - part * (CH - 5)
-              lvl = Math.max(0.05, Math.min(1, (y - fillY) / 5 + 0.5))
-            } else lvl = 0.05
-          }
-          const th = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16
-          const o = (y * CW + x) * 4
-          if (lvl > 1.25 + th) {
-            d[o] = 245
-            d[o + 1] = 244
-            d[o + 2] = 255
-            d[o + 3] = 255
-          } else if (lvl > th) {
-            d[o] = R0
-            d[o + 1] = G0
-            d[o + 2] = B0
-            d[o + 3] = 255
-          } else d[o + 3] = 0
-        }
-      ctx.putImageData(img, 0, 0)
-      if (Math.abs(shown.current - target.current) > 1e-4) raf = requestAnimationFrame(draw)
-      else raf = 0
-    }
-    raf = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(raf)
-  }, [value, lit, reduce])
+// `linking`: sent here to link a wallet, so the wallet is asked straight away.
+// `onSignIn` is only for someone signed out.
+export default function SeasonContent({ linking, onStake, onSignIn, onQuests }: { linking?: boolean; onStake: () => void; onSignIn: () => void; onQuests: () => void }) {
+  const { level } = useQuestBoard().level
+  const { me } = useAccount()
+  const st = standing(useHolderState())
+  const [pledge, setPledge] = useState(100_000)
+  const boost = boostAt(level)
+  const next = BOOSTS.find((p) => level < p.level)
+  // Someone with no boost yet sees what the next one would add.
+  const shown = boost || next!.boost!
+  const { busy, said, setSaid, link, guest } = useLinkWallet()
+  const address = me?.wallets.find((w) => /^0x[0-9a-f]{40}$/i.test(w.address))?.address ?? guest?.address ?? null
+  const { data, failed } = useEarn(address)
+  const wait = failed ? 'Not available' : 'Loading'
+  const season = data?.season ?? LIVE_SEASON
+  const mine = data?.mine
+  // Each part on its own line, adding up to the total: multipliers add
+  // together on the earn programme, and a level is drafted to work the same.
+  const full = (multiplier: number) => (data ? Math.round(worth(data, pledge, multiplier).full) : 0)
+  const alone = full(1)
+  const boosted = full(mine?.multiplier ?? 1)
+  const total = full((mine?.multiplier ?? 1) + shown / 100)
+  const steps = [
+    { done: Boolean(me?.wallets.length) || st.holder, name: 'Link a wallet', note: said ?? 'One signature. Your XBG stays with you', act: 'Link', go: onSignIn },
+    { done: data?.mine ? data.mine.eligible : Boolean(me && me.shards > 0), name: 'Finish a community quest', note: 'Being on the community leaderboard makes you eligible', act: 'See quests', go: onQuests },
+    { done: Boolean(data?.mine?.pledged), name: 'Pledge your XBG', note: 'It stays in your wallet the whole time', act: 'Open Stake', go: onStake },
+  ]
 
   return (
-    <canvas
-      ref={canvas}
-      className="vs-strip"
-      width={CW}
-      height={CH}
-      aria-hidden="true"
-      onPointerMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect()
-        const g = Math.floor(((e.clientX - r.left) / r.width) * SEASON.gates)
-        onHover(Math.min(SEASON.gates, Math.max(1, g + 1)))
-      }}
-      onPointerLeave={() => onHover(null)}
-    />
+    <ScrollArea className="vs" role="region" aria-label={`Season ${season.number}`}>
+      <h2 className="vq-title">Season {season.number}</h2>
+      <p className="vs-lead">
+        Every month {fmt(season.pool)} XBG is shared between everyone who pledges. Your level makes your share bigger.
+      </p>
+
+      <div className="vs-pair">
+        <section className="vs-box" aria-label="Your boost">
+          <p className="vs-boost">
+            {boost ? `+${boost}%` : 'No boost yet'} <span>{boost ? `on your share, level ${level}` : `level ${level}`}</span>
+          </p>
+          <ol className="vs-steps">
+            {BOOSTS.map((p) => (
+              <li key={p.level} className={level >= p.level ? 'is-got' : p === next ? 'is-next' : undefined}>
+                <span className="vs-step-bar" />
+                <span>+{p.boost}%</span>
+                <span>Level {p.level}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="vs-box" aria-label="What it is worth">
+          <div className="vs-pick" role="radiogroup" aria-label="XBG pledged">
+            {PLEDGES.map((p) => (
+              <button key={p} type="button" role="radio" aria-checked={p === pledge} className={p === pledge ? 'is-on' : undefined} onClick={() => setPledge(p)}>
+                {fmt(p)}
+              </button>
+            ))}
+          </div>
+          <dl className="vs-worth" aria-live="polite">
+            <div>
+              <dt>The pledge alone</dt>
+              <dd>{data ? `${fmt(alone)} XBG` : wait}</dd>
+            </div>
+            <div>
+              <dt>Your multiplier{mine ? `, ×${mine.multiplier.toFixed(2)}` : ''}</dt>
+              <dd>{!mine ? (address ? wait : 'Link a wallet to see it') : mine.multiplier > 1 ? `+${fmt(boosted - alone)} XBG` : 'None yet'}</dd>
+            </div>
+            <div>
+              <dt>
+                {boost ? 'Your level' : `At level ${next!.level}`}, +{shown}%
+              </dt>
+              <dd>{data ? `+${fmt(total - boosted)} XBG` : wait}</dd>
+            </div>
+            <div className="vs-total">
+              <dt>Over a full season</dt>
+              <dd>{data ? `about ${fmt(total)} XBG` : wait}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      <h3 className="vs-h">Get your share</h3>
+      <ul className="vs-todo">
+        {steps.map((s, i) => (
+          <li key={s.name} className={s.done ? 'is-done' : undefined}>
+            <span className="vs-tick">{s.done ? <IconCheck /> : null}</span>
+            <span className="vs-todo-text">
+              <span>{s.name}</span>
+              <span role={i === 0 && said && !s.done ? 'alert' : undefined}>{s.note}</span>
+            </span>
+            {s.done ? (
+              <span className="vs-todo-done">Done</span>
+            ) : i === 0 && me ? (
+              <span className="vs-todo-act">
+                {guest ? (
+                  <button type="button" className="vv-ghost" disabled={busy} onClick={() => void link()}>
+                    {busy ? 'Check your wallet' : `Link ${shortAddress(guest.address)}`}
+                  </button>
+                ) : (
+                  <WalletButton label="Link" className="vv-ghost" start={linking} busy={busy} onPick={(w) => void link(w)} onNone={() => setSaid('No wallet found in this browser.')} />
+                )}
+              </span>
+            ) : (
+              <button type="button" className="vv-ghost" onClick={s.go}>
+                {s.act}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </ScrollArea>
   )
 }
 
-export default function SeasonContent({ onVault }: { onVault: () => void }) {
-  const s = useHolderState()
-  const st = standing(s)
-  const { data } = useBattlepassProgress()
-  const [hover, setHover] = useState<number | null>(null)
-  const lit = finish('season20').lit
-  const value = data.active ? data.gate + data.progress : 0
-  const done = data.gate >= SEASON.gates
-  const mark = hover ? SEASON.marks.find((m) => m.gate === hover) : null
-
+// The level, large, with what the next one worth having brings.
+export function LevelHero({ onSeason }: { onSeason: () => void }) {
+  const { level } = useQuestBoard()
+  const next = nextPerk(level.level)
+  const boost = boostAt(level.level)
   return (
-    <div className="vs">
-      <div className="vs-top">
-        <div>
-          <p className="vv-k">{SEASON.name}</p>
-          <p className="vs-big">
-            Gate {data.gate} <span>of {SEASON.gates}</span>
-          </p>
-        </div>
-        <p className="vs-next">
-          {!data.active
-            ? 'Starts when you hold XBG'
-            : done
-              ? 'Season complete'
-              : `Next gate in ${data.daysToGate} ${data.daysToGate === 1 ? 'day' : 'days'}`}
-          <span>Fills from days held</span>
-        </p>
-      </div>
-
-      <div className="vs-strip-wrap">
-        <GateStrip value={value} lit={lit} onHover={setHover} />
-        <p className="vs-readout" aria-hidden="true">
-          {hover ? (
-            <>
-              <span>Gate {hover}</span>
-              {mark ? <span className="vs-readout-mark">{mark.label}</span> : null}
-              <span className="vs-readout-state">{hover <= data.gate ? 'Reached' : hover === data.gate + 1 && data.active ? `${Math.round(data.progress * 100)}%` : ''}</span>
-            </>
-          ) : (
-            <span className="vs-scale">
-              {[1, 10, 20, 30].map((g) => (
-                <span key={g} style={{ left: `${((g - 0.5) / SEASON.gates) * 100}%` }}>
-                  {g}
-                </span>
-              ))}
-            </span>
-          )}
-        </p>
-      </div>
-
-      <ol className="vs-marks">
-        {SEASON.marks.map((m) => {
-          const got = data.gate >= m.gate
-          return (
-            <li key={m.gate} className={got ? 'is-got' : undefined}>
-              <span className="vs-mark-gate">Gate {m.gate}</span>
-              <span className="vs-mark-label">{m.label}</span>
-              <span className="vs-mark-state">{got ? 'Received' : ''}</span>
-            </li>
-          )
-        })}
-      </ol>
-
-      {done && st.looks.season20.owned ? (
-        <div className="vs-unlock">
-          <span>Season 20 finish unlocked</span>
-          <button
-            type="button"
-            className="vv-primary vv-primary-sm"
-            onClick={() => {
-              equip('season20')
-              onVault()
-            }}
-          >
-            {s.equipped === 'season20' ? 'Open the Vault' : 'Wear it'}
-          </button>
-        </div>
-      ) : null}
-
-      {data.active && !done ? (
-        <div className="vs-demo">
-          <span className="vs-demo-tag">Demo</span>
-          <button type="button" className="vv-ghost" onClick={() => skipAhead(SEASON.daysPerGate)}>
-            Let {SEASON.daysPerGate} days pass
-          </button>
-        </div>
-      ) : null}
+    <div className="vh">
+      <span className="vh-n">Level {level.level}</span>
+      <span className="vh-mid">
+        <span className="vh-line">
+          <span>{next ? `Level ${next.level}: ${next.name}` : 'Every perk is yours'}</span>
+          <span>
+            {fmt(level.need - level.into)} XP to level {level.level + 1}
+          </span>
+        </span>
+        <span className="vq-bar" role="progressbar" aria-label="Progress to the next level" aria-valuemin={0} aria-valuemax={level.need} aria-valuenow={level.into}>
+          <span style={{ width: `${(level.into / level.need) * 100}%` }} />
+        </span>
+      </span>
+      <button type="button" className="vv-ghost" onClick={onSeason}>
+        {boost ? `+${boost}% season share` : 'What levels do'}
+      </button>
     </div>
   )
 }

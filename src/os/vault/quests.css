@@ -204,8 +204,30 @@
   color: #fff;
 }
 
-.os-wallet-pick img {
-  border-radius: 5px;
+.os .os-wallet-pick.is-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.os .os-signin .os-wallet-pick.is-choice {
+  justify-content: flex-start;
+  padding: 0 16px;
+}
+
+.os-wallet-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+
+.os-wallet-mark img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 
 .os-signin {

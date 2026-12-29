@@ -12,6 +12,7 @@ import {
   finish,
   forgeCard,
   fmt,
+  holderSnapshot,
   standing,
   useHolderState,
   type BackgroundId,
@@ -325,6 +326,7 @@ export default function Forge({ replay, onLand, onClose }: { replay: boolean; on
       <div className="vforge-stage">
         <div className="vforge-card">
           <HolderCard
+            level={holderSnapshot().activity?.level ?? 1}
             finishId={cardFinish}
             background={background}
             standing={cardStanding}

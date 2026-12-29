@@ -503,9 +503,9 @@
 /* chomp_run.exe: a folder like the Clients one, with Chomp in it. The sheet is 8 by 7 frames, and
    the art has clear space around it, which the margins take back. */
 .os-chomp-file {
-  width: 178px;
-  height: 178px;
-  margin: -34px 0;
+  width: 166px;
+  height: 166px;
+  margin: -32px 0;
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28));
 }
 
@@ -2089,7 +2089,7 @@
   font-weight: 600;
 }
 
-/* ---------- Stake (live xborg.com/earn) ---------- */
+/* ---------- Stake ---------- */
 
 .os-win.os-win-stake {
   padding-bottom: 0;
@@ -2099,45 +2099,6 @@
   padding: 0;
   overflow: hidden;
   display: flex;
-}
-
-.os-stake {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  background: #05060a;
-  border-radius: 0 0 inherit inherit;
-}
-
-.os-stake-frame {
-  flex: 1;
-  width: 100%;
-  border: 0;
-  display: block;
-  opacity: 0;
-  transition: opacity 0.35s ease;
-}
-
-.os-stake-frame.is-loaded {
-  opacity: 1;
-}
-
-.os-stake-loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.os-stake-loading a {
-  color: #fff;
-  font-size: 13px;
 }
 
 .os-spinner {

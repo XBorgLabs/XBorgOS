@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import Tabs from '../Tabs'
+import { useEffect, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react'
 import HolderCard from './HolderCard'
 import {
-  chooseBackground,
-  chooseEffect,
+  finish,
   lookInfo,
   standing,
-  useEquipPersonalization,
   useHolderState,
   usePersonalizations,
+  wear,
+  worn,
   type BackgroundId,
   type EffectId,
   type FinishId,
   type StampId,
 } from './holder'
-import { nextUp, type Look, type Rung } from './ladder'
-import { track } from './quests'
+import { setTrying as setFireTrying } from '../apex/lit'
+import { isRelic, nextUp, type Look, type Rung } from './ladder'
+import { LIVE_SEASON, boostAt } from './perks'
+import { track, useQuestBoard } from './quests'
 
 // The Vault: the holder card, the finishes it can wear, the background behind
 // its glass, the effect over it, and what unlocks each. Pressing a locked look
@@ -22,48 +25,18 @@ import { track } from './quests'
 // log and the card are tabs of the Vault.
 
 export type VaultTab = 'quests' | 'unlocks' | 'season' | 'card'
-// Season 20 leads, but the Vault opens on Quests. All of it lives here, so
+// The season leads, but the Vault opens on Quests. All of it lives here, so
 // nothing about holding opens a window of its own.
 const TABS: { id: VaultTab; label: string }[] = [
-  { id: 'season', label: 'Season 20' },
+  { id: 'season', label: `Season ${LIVE_SEASON.number}` },
   { id: 'quests', label: 'Quests' },
   { id: 'unlocks', label: 'Unlocks' },
   { id: 'card', label: 'Card' },
 ]
 
 // The switch in the Vault's title bar.
-export function VaultTabs({ tab, onTab }: { tab: VaultTab; onTab: (t: VaultTab) => void }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([])
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    e.preventDefault()
-    const i = (TABS.findIndex((t) => t.id === tab) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length
-    onTab(TABS[i].id)
-    refs.current[i]?.focus()
-  }
-  return (
-    <div className="vt" role="tablist" aria-label="Vault" onKeyDown={onKey}>
-      {TABS.map((t, i) => (
-        <button
-          key={t.id}
-          ref={(el) => {
-            refs.current[i] = el
-          }}
-          type="button"
-          role="tab"
-          id={`vault-tab-${t.id}`}
-          aria-selected={tab === t.id}
-          aria-controls="vault-panel"
-          tabIndex={tab === t.id ? 0 : -1}
-          className={`vt-tab${tab === t.id ? ' is-on' : ''}`}
-          onClick={() => onTab(t.id)}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
-  )
-}
+export const VaultTabs = (p: { tab: VaultTab; onTab: (t: VaultTab) => void }) => <Tabs name="Vault" tabs={TABS} {...p} />
+
 export default function VaultContent({
   arrive,
   showBack,
@@ -83,7 +56,8 @@ export default function VaultContent({
   const s = useHolderState()
   const st = standing(s)
   const { data } = usePersonalizations()
-  const { mutate: equip } = useEquipPersonalization()
+  const { level } = useQuestBoard().level
+  const boost = boostAt(level)
   const [flipped, setFlipped] = useState(showBack)
   // The look under the mouse, and the locked one being tried on.
   const [peek, setPeek] = useState<Look | null>(null)
@@ -97,15 +71,22 @@ export default function VaultContent({
     if (showBack) setFlipped(true)
   }, [showBack, pressed])
 
+  // Trying Prometheus on lights the desktop too, until it is put back.
+  const fire = trying === 'prometheus' && !st.looks.prometheus.owned
+  useEffect(() => {
+    setFireTrying(fire)
+    return () => setFireTrying(false)
+  }, [fire])
+
   if (!s.card) {
     return (
       <div className="vv vv-blank">
         <div className="vv-stage">
-          <HolderCard finishId="graphite" background="neural" standing={st} handle="" holder={false} stamps={[]} label="A blank graphite holder card" />
+          <HolderCard level={level} finishId={trying && isRelic(trying) ? trying : isRelic(worn(s)) ? worn(s) : 'graphite'} background="neural" standing={st} handle="" holder={false} stamps={[]} label="A blank graphite holder card" />
         </div>
         <div className="vv-panel vv-panel-blank">
           <p className="vv-title">Your holder card</p>
-          <p className="vv-lead">The weeks you have held become the card.</p>
+          <p className="vv-lead">It carries your level, your season boost and how long you have held.</p>
           <button type="button" className="vv-primary" onClick={onForge}>
             Make your card
           </button>
@@ -120,12 +101,6 @@ export default function VaultContent({
   const shown = peek ?? tried ?? next
   const info = shown ? lookInfo(shown) : null
   const rung = shown ? st.looks[shown] : null
-  const wear = (id: Look) => {
-    const kind = lookInfo(id).kind
-    if (kind === 'Finish') equip(id as FinishId)
-    else if (kind === 'Background') chooseBackground(id as BackgroundId)
-    else chooseEffect(id as EffectId)
-  }
   const look = (x: { id: Look; owned: boolean }) => ({
     onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && setPeek(x.id),
     onPointerLeave: () => setPeek(null),
@@ -140,13 +115,17 @@ export default function VaultContent({
   const say = (x: Rung & { name: string }) => `${x.name}, ${x.owned ? 'unlocked' : `locked. ${x.how}. ${x.said}. Press to try it on`}`
   const pill = (x: { id: Look; owned: boolean; equipped: boolean }) => `vv-pill${tried === x.id ? ' is-trying' : ''}${x.equipped ? ' is-on' : ''}${x.owned ? '' : ' is-locked'}`
   const triedKind = tried ? lookInfo(tried).kind : null
+  // What is on the card brings its own background: the fire, or the plates.
+  const on = triedKind === 'Finish' ? (tried as FinishId) : triedKind === 'Background' ? s.equipped : worn(s)
+  const own = isRelic(on) ? on : null
 
   return (
     <div className="vv">
       <div className="vv-stage">
         <HolderCard
           className={arrive ? 'is-arriving' : undefined}
-          finishId={triedKind === 'Finish' ? (tried as FinishId) : s.equipped}
+          level={level}
+          finishId={on}
           background={triedKind === 'Background' ? (tried as BackgroundId) : card.background}
           effect={triedKind === 'Effect' ? (tried as EffectId) : card.effect}
           standing={st}
@@ -166,12 +145,13 @@ export default function VaultContent({
             Replay the forge
           </button>
         </div>
+        <p className="vv-worth">{boost ? `Level ${level} adds ${boost}% to your monthly XBG` : 'Level 2 starts adding to your monthly XBG'}</p>
       </div>
 
       <div className="vv-panel">
         <section className="vv-section" aria-label="Finish">
           <p className="vv-k">Finish</p>
-          {/* Eight small cards. A dot under the one worn, as in the dock. */}
+          {/* Ten small cards. A dot under the one worn, as in the dock. */}
           <div className="vv-finishes" role="radiogroup" aria-label="Finish">
             {data.finishes.map((f) => (
               <button
@@ -194,8 +174,10 @@ export default function VaultContent({
         <section className="vv-section" aria-label="Background">
           <p className="vv-k">Background</p>
           <div className="vv-pills" role="radiogroup" aria-label="Background">
+            {/* These two come with their own. Choosing another takes it off. */}
+            {own ? <span className={`vv-pill is-on vv-pill-${own}`}>{finish(own).sky}</span> : null}
             {data.backgrounds.map((b) => (
-              <button key={b.id} type="button" role="radio" aria-checked={b.equipped} aria-label={say(b)} className={pill(b)} {...look(b)}>
+              <button key={b.id} type="button" role="radio" aria-checked={b.equipped && !own} aria-label={say(b)} className={pill({ ...b, equipped: b.equipped && !own })} {...look(b)}>
                 {b.owned ? null : <Lock />}
                 {b.name}
               </button>

@@ -25,7 +25,6 @@ import {
   ProductContent,
   ReadmeContent,
   SecretContent,
-  StakeContent,
 } from './Contents'
 import { useKonami } from './konami'
 import LiveWallpaper from './LiveWallpaper'
@@ -46,13 +45,20 @@ import ChompRun from './ChompRun'
 import ChompIcon, { ChompFace } from './chomp/ChompIcon'
 import { clearBack, startAccount, useAccount } from './fanbase/account'
 import Forge from './vault/Forge'
+import StakeContent from './stake/StakeContent'
+import { STAKE_TABS, type StakeTab } from './stake/StakeTabs'
+import Tabs from './Tabs'
+import { useApexWatch } from './apex/apex'
+import { useFire } from './apex/lit'
+import Fire from './apex/Fire'
+import Ignition from './apex/Ignition'
 import SeasonContent from './vault/SeasonContent'
 import Notch from './vault/Notch'
 import QuestsContent from './vault/QuestsContent'
 import VaultContent, { VaultTabs, type VaultTab } from './vault/VaultContent'
 import UnlocksContent from './vault/UnlocksContent'
 import VaultIcon from './vault/VaultIcon'
-import { finish, resetHolder, useHolderState, type StampId } from './vault/holder'
+import { finish, resetHolder, useHolderState, wear, worn, type StampId } from './vault/holder'
 import { resetQuests, track, type ChapterId, type QuestGo } from './vault/quests'
 import type { Look, Track } from './vault/ladder'
 import './os.css'
@@ -243,6 +249,7 @@ export default function Desktop({
   // The Vault holds the quests and the card, one tab each. It opens on the
   // quests unless the card has something to show.
   const [vaultTab, setVaultTab] = useState<VaultTab>('quests')
+  const [stakeTab, setStakeTab] = useState<StakeTab>('pledge')
   function openVault(fx: { arrive?: boolean; back?: boolean; pressed?: StampId | null; tab?: VaultTab } = {}) {
     const forCard = Boolean(fx.arrive || fx.back || fx.pressed)
     if (forCard) setVaultFx((cur) => ({ n: cur.n + 1, arrive: Boolean(fx.arrive), back: Boolean(fx.back), pressed: fx.pressed ?? null }))
@@ -250,16 +257,26 @@ export default function Desktop({
     openWindow('vault')
   }
 
-  // The Unlocks tab: a look goes to the card, a track to where it is earned.
+  // The Unlocks tab: a look goes to the card, a track to where it is earned. One
+  // they own is put on; one they do not is tried on.
   function showLook(id: Look) {
+    wear(id)
     setTryOn(id)
     setVaultFx((cur) => ({ ...cur, n: cur.n + 1, arrive: false, back: false, pressed: null }))
     setVaultTab('card')
   }
-  function trackGo(go: Track['go']) {
+  // Linking a wallet happens in the season's list. Only someone signed out needs
+  // the bigger flow, which signs them in first.
+  const [linking, setLinking] = useState(0)
+  function goLink() {
+    if (!account.me) return setForge({ replay: false })
+    setLinking((n) => n + 1)
+    openVault({ tab: 'season' })
+  }
+  function trackGo(go: Track['go'] | 'community') {
     if (go === 'chomp') openWindow('chomp')
     else if (go === 'season') setVaultTab('season')
-    else if (go === 'wallet') holder.card?.holder ? setVaultTab('card') : setForge({ replay: false })
+    else if (go === 'wallet') holder.card?.holder ? setVaultTab('card') : goLink()
     else {
       setQuestStart(go)
       setQuestN((k) => k + 1)
@@ -271,6 +288,7 @@ export default function Desktop({
   function questGo(go: QuestGo) {
     if (go === 'vault') openVault({ tab: 'card' })
     else if (go === 'season') openVault({ tab: 'season' })
+    else if (go === 'wallet') goLink()
     else if (go === 'forge') setForge({ replay: Boolean(holder.card) })
     else if (go === 'mission') setMission(true)
     else if (go === 'ask') {
@@ -283,6 +301,8 @@ export default function Desktop({
   const vaultOpen = windows.some((w) => w.id === 'vault')
   useEffect(() => {
     if (vaultOpen) track(`open:${vaultTab}`)
+    // Asked once: coming back to the season later asks nothing.
+    if (!vaultOpen || vaultTab !== 'season') setLinking(0)
   }, [vaultOpen, vaultTab])
 
   useEffect(() => {
@@ -344,8 +364,9 @@ export default function Desktop({
     })
   }
 
-  // Stake is the live xborg.com/earn page in a window.
+  // The live season, on the pledge.
   function openStake() {
+    setStakeTab('pledge')
     openWindow('stake')
   }
 
@@ -368,6 +389,9 @@ export default function Desktop({
   // The FanBase account: finishes a sign in on the way back from the provider,
   // then reopens what the visitor left.
   const account = useAccount()
+  // Prometheus holders: the moment, then a desktop on fire.
+  const apexOn = useFire()
+  const apex = useApexWatch(booted && !forge)
   const [questStart, setQuestStart] = useState<ChapterId | 'community'>('today')
   // A look picked in Unlocks, shown on the card until the card is next opened.
   const [tryOn, setTryOn] = useState<Look | null>(null)
@@ -679,10 +703,12 @@ export default function Desktop({
               <img src="/os/stake-icon.svg" alt="" width={14} height={15} />
             </span>
           }
-          width={1180}
-          height={820}
-          className="os-win-app os-win-stake"
+          width={860}
+          height={660}
+          className="os-win-app os-win-stake is-native"
           accessory={
+            <>
+            <Tabs name="Stake" tabs={STAKE_TABS} tab={stakeTab} onTab={setStakeTab} />
             <a
               className="os-win-btn os-win-open-out"
               href={STAKE_PAGE}
@@ -706,9 +732,12 @@ export default function Desktop({
                 <path d="M9 8h7v7" />
               </svg>
             </a>
+            </>
           }
         >
-          <StakeContent />
+          <div className="vt-panel st-panel" role="tabpanel" id="stake-panel" aria-labelledby={`stake-tab-${stakeTab}`}>
+            <StakeContent tab={stakeTab} onTab={setStakeTab} onQuests={openCommunity} />
+          </div>
         </OsWindow>
       )
     }
@@ -759,7 +788,7 @@ export default function Desktop({
                   setVaultTab(t)
                 }}
               />
-              {vaultTab === 'card' || vaultTab === 'unlocks' ? null : <span className="os-demo-badge">Sample data</span>}
+              <span className="os-demo-badge">Draft numbers</span>
             </>
           }
         >
@@ -777,7 +806,7 @@ export default function Desktop({
             ) : vaultTab === 'unlocks' ? (
               <UnlocksContent onTry={showLook} onGo={trackGo} />
             ) : vaultTab === 'season' ? (
-              <SeasonContent onVault={() => setVaultTab('card')} />
+              <SeasonContent key={linking} linking={linking > 0} onStake={openStake} onSignIn={() => setForge({ replay: false })} onQuests={() => trackGo('community')} />
             ) : (
               <QuestsContent key={`${questStart}${questN}`} start={questStart} onGo={questGo} />
             )}
@@ -928,15 +957,21 @@ export default function Desktop({
           {live ? <LiveWallpaper /> : <WallpaperWave src={paper.src} small={paper.small} opacity={paper.opacity} />}
         </motion.div>
       </AnimatePresence>
+      {apexOn ? (
+        <div className="apex-wall">
+          <Fire height={0.3} calm />
+        </div>
+      ) : null}
+      {apex.due ? <Ignition onDone={apex.done} /> : null}
       <div
         className={`os-tint-wash${holder.card ? ' is-on' : ''}`}
         aria-hidden="true"
-        style={{ '--tint': finish(holder.equipped).lit } as CSSProperties}
+        style={{ '--tint': finish(worn(holder)).lit } as CSSProperties}
       />
       <div
         className={`os-tint${holder.card ? ' is-on' : ''}`}
         aria-hidden="true"
-        style={{ '--tint': finish(holder.equipped).lit } as CSSProperties}
+        style={{ '--tint': finish(worn(holder)).lit } as CSSProperties}
       />
       <h1 className="sr-only">XBorg</h1>
 
@@ -1039,7 +1074,7 @@ export default function Desktop({
 
       <ClickCombo />
       <Suspense fallback={null}>
-        <Cursor3D />
+        <Cursor3D ember={apexOn} />
       </Suspense>
     </div>
   )

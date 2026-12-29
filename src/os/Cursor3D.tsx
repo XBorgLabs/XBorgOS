@@ -45,10 +45,15 @@ function canUse3dCursor() {
   }
 }
 
-export default function Cursor3D() {
+// Red hot for a Prometheus holder.
+const heat = (ember: boolean) => (ember ? new Color().setRGB(0.95, 0.12, 0.008, LinearSRGBColorSpace) : new Color().setRGB(0.03, 0.05, 0.871, LinearSRGBColorSpace))
+
+export default function Cursor3D({ ember }: { ember?: boolean }) {
   const [enabled] = useState(canUse3dCursor)
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const materialRef = useRef<MeshPhysicalMaterial | null>(null)
+  const emberRef = useRef(Boolean(ember))
 
   useEffect(() => {
     if (!enabled) return
@@ -77,9 +82,9 @@ export default function Cursor3D() {
     const hotspot = { x: SIZE * 0.14, y: SIZE * 0.45 }
     let disposed = false
 
-    const material = new MeshPhysicalMaterial({
+    const material = (materialRef.current = new MeshPhysicalMaterial({
       // Base colour of the Blender "Caustics Glass" shader (linear values).
-      color: new Color().setRGB(0.03, 0.05, 0.871, LinearSRGBColorSpace),
+      color: heat(emberRef.current),
       metalness: 0,
       roughness: 0.05,
       ior: 1.45,
@@ -89,7 +94,7 @@ export default function Cursor3D() {
       iridescenceIOR: 1.3,
       specularIntensity: 1,
       envMapIntensity: 0.85,
-    })
+    }))
 
     new GLTFLoader().load('/os/cursor.glb', (gltf) => {
       if (disposed) return
@@ -319,6 +324,12 @@ export default function Cursor3D() {
       renderer.dispose()
     }
   }, [enabled])
+
+  // Recoloured in place, so the cursor never blinks out as the fire comes and goes.
+  useEffect(() => {
+    emberRef.current = Boolean(ember)
+    materialRef.current?.color.copy(heat(Boolean(ember)))
+  }, [ember])
 
   if (!enabled) return null
   return (

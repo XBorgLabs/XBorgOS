@@ -51,6 +51,19 @@ export async function readXbg(address: string): Promise<Xbg> {
   }
 }
 
+// Each stake still open, soonest to end first.
+export type Position = { id: string; amount: number; since: number; until: number }
+export async function readPositions(address: string): Promise<Position[]> {
+  const [ids] = await read([{ to: STAKING, data: `0xeddf7570${word(address)}` }])
+  const mine = words(ids).slice(2).map(String)
+  const rows = mine.length ? await read(mine.map((id) => ({ to: STAKING, data: `0x99fbab88${word(BigInt(id).toString(16))}` }))) : []
+  return rows
+    .map(words)
+    .map((p, i) => ({ id: mine[i], amount: whole(p[1]), since: Number(p[3]), until: Number(p[4]), open: p[5] === 1n }))
+    .filter((p) => p.open)
+    .sort((a, b) => a.until - b.until)
+}
+
 // Several wallets as one holder.
 export const addXbg = (all: Xbg[]): Xbg => ({
   total: all.reduce((a, x) => a + x.total, 0),

@@ -3,7 +3,7 @@ import { assertPublicCopy } from '../../copyGuard'
 // @ts-expect-error plain JavaScript, shared with api/progress.js
 import { join } from '../../../api/_progress.js'
 import { NO_ACTIVITY, climb, LOOKS, type Activity, type Look } from './ladder'
-import { SEASON, holderSnapshot, lookInfo, reportActivity, standing, subscribeHolder, type HolderState, type Standing } from './holder'
+import { holderSnapshot, lookInfo, reportActivity, standing, subscribeHolder, type HolderState, type Standing } from './holder'
 
 // The quest layer of XBorg OS: the daily streak that fills the notch, the
 // three dailies, the daily prediction, the quest log's chapters, the secrets
@@ -21,8 +21,8 @@ import { SEASON, holderSnapshot, lookInfo, reportActivity, standing, subscribeHo
 // split, and the community admin resolves it. State lives in localStorage;
 // Shift+R resets it with the holder demo.
 
-export type QuestGo = 'vault' | 'forge' | 'ask' | 'season' | 'mission' | 'prefs' | 'docs' | 'propr' | 'fanbase' | 'trigr' | 'chomp'
-export type ChapterId = 'today' | 'calls' | 'first' | 'chomp' | 'studio' | 'holding' | 'explorer' | 'season'
+export type QuestGo = 'vault' | 'wallet' | 'forge' | 'ask' | 'season' | 'mission' | 'prefs' | 'docs' | 'propr' | 'fanbase' | 'trigr' | 'chomp'
+export type ChapterId = 'today' | 'calls' | 'first' | 'chomp' | 'studio' | 'holding' | 'explorer'
 
 type Ctx = { h: HolderState; st: Standing; seen: Set<string>; streak: number; best: number }
 
@@ -55,7 +55,6 @@ export const CHAPTERS: { id: ChapterId; name: string; blurb: string }[] = [
   { id: 'studio', name: 'The studio', blurb: 'Look in on what XBorg builds.' },
   { id: 'holding', name: 'Holding', blurb: 'Fills from days held and staked. Nothing to press.' },
   { id: 'explorer', name: 'Explorer', blurb: 'Secrets hidden in the desktop. Five unlock the Swirl background, all nine the Glitch effect.' },
-  { id: 'season', name: 'Season 20', blurb: `Thirty gates over the season, one for every ${SEASON.daysPerGate} days held.` },
 ]
 
 const n = (x: number) => x.toLocaleString('en-GB')
@@ -86,7 +85,7 @@ export const QUESTS: Quest[] = [
   })),
 
   { id: 'forge', chapter: 'first', name: 'Forge your card', note: 'Your handle, cut into a card', reward: '+100 XP', xp: 100, check: (c) => Boolean(c.h.card), go: 'forge' },
-  { id: 'wallet', chapter: 'first', name: 'Prove a wallet', note: 'One signature, no transaction', reward: 'Steel finish', look: 'steel', xp: 100, check: (c) => Boolean(c.h.card?.holder), go: 'forge' },
+  { id: 'wallet', chapter: 'first', name: 'Prove a wallet', note: 'One signature, no transaction', reward: 'Steel finish', look: 'steel', xp: 100, check: (c) => Boolean(c.h.card?.holder), go: 'wallet' },
   { id: 'vault', chapter: 'first', name: 'Open the Vault', note: 'Where the card lives', reward: '+20 XP', xp: 20, on: ['open:vault'], go: 'vault' },
   { id: 'ask', chapter: 'first', name: 'Ask the desktop a question', note: 'The search in the dock answers', reward: '+20 XP', xp: 20, on: ['ask'], go: 'ask' },
 
@@ -130,7 +129,7 @@ function dailyPool(dayIndex: number): Daily[] {
   return [
     { id: 'd-ask', name: 'Ask the desktop one question', xp: 30, on: ['ask'], go: 'ask' },
     { id: 'd-product', name: `Look in on ${p.name}`, xp: 20, on: [`open:${p.id}`], go: p.id },
-    { id: 'd-season', name: 'Check your Season 20 gate', xp: 20, on: ['open:season'], go: 'season' },
+    { id: 'd-season', name: 'Check your season share', xp: 20, on: ['open:season'], go: 'season' },
     { id: 'd-flip', name: 'Turn your card over', xp: 20, on: ['flip'], go: 'vault' },
     { id: 'd-vault', name: 'Open the Vault', xp: 20, on: ['open:vault'], go: 'vault' },
     { id: 'd-mission', name: 'Open Mission Control', xp: 20, on: ['mission'], go: 'mission' },
@@ -410,6 +409,11 @@ const momentListeners = new Set<() => void>()
 function announce(m: Omit<Moment, 'id'>) {
   moments = [...moments, { ...m, id: ++momentId }]
   momentListeners.forEach((l) => l())
+}
+// A Chestplate in the wallet, said once. False when nothing could be said yet.
+export function plateFound(): boolean {
+  if (questing) announce({ kind: 'unlock', title: 'Chestplate found', detail: 'Your armour is in the Vault', xp: 0 })
+  return questing
 }
 // Questing is for people who are signed in. Closed, nothing below is recorded
 // and no moment is announced; the account opens and closes it.

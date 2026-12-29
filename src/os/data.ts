@@ -117,9 +117,7 @@ export const OS_WALLPAPERS: OsWallpaper[] = [
   { id: 'live', name: 'Live XBG', src: '', small: '', thumb: '/os/wallpaper-live-thumb.svg', opacity: 1 },
 ]
 
-// The Stake app is the live rewards page. ?embed=1 asks it to drop the site
-// navigation and footer (see docs/earn-embed.patch for the xborg-lp change).
-export const STAKE_URL = (import.meta.env.VITE_STAKE_URL as string | undefined) ?? 'https://www.xborg.com/earn?embed=1'
+// What the Stake window cannot do itself opens here, in a new tab.
 export const STAKE_PAGE = 'https://www.xborg.com/earn'
 
 // CoinGecko id of the XBG token, for the widget's live price.

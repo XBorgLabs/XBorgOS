@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLit, setPlated } from '../os/apex/lit'
 import { HIDDEN, RARITY, LOOKS, NO_ACTIVITY, TRACKS, climb, nextUp, type Facts } from '../os/vault/ladder'
-import { BACKGROUNDS, EFFECTS, FINISHES } from '../os/vault/holder'
+import { BACKGROUNDS, EFFECTS, FINISHES, worn } from '../os/vault/holder'
 import { attachProgress, chompBest, chompScore, openQuesting, progressNow } from '../os/vault/quests'
 // @ts-expect-error plain JavaScript, run by Vercel
 import { clean, join } from '../../api/_progress.js'
@@ -16,7 +17,7 @@ describe('the unlock ladder', () => {
     expect([...LOOKS].sort()).toEqual([...FINISHES, ...BACKGROUNDS, ...EFFECTS].map((x) => x.id).sort())
     const onTracks = TRACKS.flatMap((g) => g.tracks.flatMap((t) => t.looks))
     const starters = owned({})
-    expect([...onTracks, ...starters, 'obsidian', 'horizon', ...HIDDEN].sort()).toEqual([...LOOKS].sort())
+    expect([...onTracks, ...starters, 'obsidian', 'horizon', 'chestplate', 'prometheus', ...HIDDEN].sort()).toEqual([...LOOKS].sort())
   })
   it('starts everyone with four', () => expect(owned({})).toEqual(['graphite', 'mist', 'neural', 'still']))
   it('unlocks at the number and not before', () => {
@@ -38,6 +39,47 @@ describe('the unlock ladder', () => {
     const r = climb({ ...nobody, streak: 9 })
     expect(r.aurora.said).toBe('Day 9 of 14')
     expect(nextUp(climb({ ...nobody, streak: 2 }))).toBe('chrome')
+  })
+})
+
+describe('Prometheus', () => {
+  it('opens only with the NFT, and goes with it', () => {
+    const all = { streak: 100, chomp: 1500, secrets: 9, calls: 3, level: 20, clicks: 1, holder: true, xbg: 1e6, days: 900 }
+    expect(owned(all, ['prometheus'])).not.toContain('prometheus')
+    expect(owned({ prometheus: true })).toContain('prometheus')
+  })
+  it('is not a step towards another look, nor offered as the next one', () => {
+    const near = { streak: 100, chomp: 1500, secrets: 9, calls: 3, level: 5 }
+    expect(climb({ ...nobody, ...near, prometheus: true }).obsidian.have).toBe(climb({ ...nobody, ...near }).obsidian.have)
+    const r = climb(nobody)
+    expect(nextUp(Object.fromEntries(LOOKS.map((id) => [id, { ...r[id], owned: !['chestplate', 'prometheus', 'grass'].includes(id) }])) as ReturnType<typeof climb>)).toBeNull()
+  })
+})
+
+describe('Chestplate', () => {
+  afterEach(() => {
+    setLit(false)
+    setPlated(false)
+  })
+  it('opens only with its own NFT', () => {
+    expect(owned({ chestplate: true })).toContain('chestplate')
+    expect(owned({ chestplate: true })).not.toContain('prometheus')
+    expect(owned({ prometheus: true }, ['chestplate'])).not.toContain('chestplate')
+    expect(climb({ ...nobody, chestplate: true }).obsidian.have).toBe(climb(nobody).obsidian.have)
+  })
+  it('is worn over their own finish, under a Prometheus, and goes with the NFT', () => {
+    const s = { equipped: 'gold' as const }
+    expect(worn(s)).toBe('gold')
+    setPlated(true)
+    expect(worn(s)).toBe('chestplate')
+    expect(worn({ ...s, plateOff: true })).toBe('gold')
+    setLit(true)
+    expect(worn(s)).toBe('prometheus')
+    expect(worn({ ...s, fireOff: true })).toBe('chestplate')
+    expect(worn({ ...s, fireOff: true, plateOff: true })).toBe('gold')
+    setLit(false)
+    setPlated(false)
+    expect(worn({ ...s, fireOff: true })).toBe('gold')
   })
 })
 

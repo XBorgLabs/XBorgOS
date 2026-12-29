@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { assertPublicCopy } from '../../copyGuard'
-import { HIDDEN, byRarity, NO_ACTIVITY, climb, type Activity, type Look, type Rung } from './ladder'
+import { isLit, isPlated, onLit } from '../apex/lit'
+import { HIDDEN, byRarity, isRelic, NO_ACTIVITY, climb, type Activity, type Look, type Rung } from './ladder'
 
 // The holder layer of XBorg OS: the card, its finishes and backgrounds, the
 // season gates and the launch drop.
@@ -14,7 +15,7 @@ import { HIDDEN, byRarity, NO_ACTIVITY, climb, type Activity, type Look, type Ru
 // /attach, the SDK has no hook) and days held, which needs an indexer.
 // State lives in localStorage; Shift+R resets it.
 
-export type FinishId = 'graphite' | 'steel' | 'violet' | 'funded' | 'gold' | 'season20' | 'signal' | 'obsidian'
+export type FinishId = 'graphite' | 'steel' | 'violet' | 'funded' | 'gold' | 'season20' | 'signal' | 'obsidian' | 'chestplate' | 'prometheus'
 export type BackgroundId = 'mist' | 'chrome' | 'warp' | 'neural' | 'swirl' | 'eclipse' | 'plume' | 'aurora' | 'rays' | 'horizon' | 'grass'
 export type EffectId = 'still' | 'glitch' | 'hologram' | 'crt'
 export type Provider = 'discord' | 'x' | 'google' | 'twitch'
@@ -76,7 +77,7 @@ export const FINISHES: Finish[] = [
   },
   {
     id: 'season20',
-    name: 'Season 20',
+    name: 'Jade',
     rarity: 'Epic',
     frame: 'linear-gradient(145deg, #9ff5dc, #1f6f5c 45%, #47c9a5)',
     stops: ['#9ff5dc', '#1f6f5c', '#47c9a5'],
@@ -98,6 +99,25 @@ export const FINISHES: Finish[] = [
     stops: ['#3a3058', '#050507', '#8b7cff', '#1a1530'],
     lit: '#c9c2ff',
     sky: 'Event horizon',
+  },
+  // Worn from the wallet, never saved: see worn().
+  {
+    id: 'chestplate',
+    name: 'Chestplate',
+    rarity: 'Mythic',
+    frame: 'linear-gradient(200deg, #c4bccf, #4a4354 18%, #17141d 44%, #6b6279 58%, #1d1924 72%, #8f869f)',
+    stops: ['#c4bccf', '#4a4354', '#17141d', '#6b6279'],
+    lit: '#ff7d8c',
+    sky: 'Plates',
+  },
+  {
+    id: 'prometheus',
+    name: 'Prometheus',
+    rarity: 'Mythic',
+    frame: 'linear-gradient(200deg, #ffe3a8, #ff9a3c 24%, #b32c05 52%, #ff7a1f 78%, #ffd28a)',
+    stops: ['#ffe3a8', '#ff9a3c', '#b32c05', '#ff7a1f'],
+    lit: '#ff9a52',
+    sky: 'Fire',
   },
 ]
 
@@ -202,6 +222,9 @@ export type HolderState = {
     saved?: string
   }
   equipped: FinishId
+  // A Prometheus or Chestplate holder who has chosen to wear something else.
+  fireOff?: boolean
+  plateOff?: boolean
   stamps: StampId[]
   // Whose card this is (a FanBase user id), and the cards put away for
   // everyone else who has used this browser. '' is the sample card.
@@ -256,6 +279,18 @@ export function useHolderState(): HolderState {
   return useSyncExternalStore(subscribe, () => state, () => START)
 }
 
+// Holding either NFT is read from the wallet, not kept here.
+onLit(() => {
+  state = { ...state }
+  listeners.forEach((l) => l())
+})
+
+// The finish on show. Prometheus, then the Chestplate, is worn over the holder's
+// own finish while the NFT is in their wallet, so losing it brings their own card
+// back.
+export const worn = (s: Pick<HolderState, 'equipped' | 'fireOff' | 'plateOff'>): FinishId =>
+  isLit() && !s.fireOff ? 'prometheus' : isPlated() && !s.plateOff ? 'chestplate' : s.equipped
+
 // For the quest layer, which ticks quests off as the card changes.
 export const holderSnapshot = () => state
 export const subscribeHolder = subscribe
@@ -302,7 +337,7 @@ export function standing(s: HolderState): Standing {
   const gateProgress = gate >= SEASON.gates ? 1 : raw - gate
   const daysToGate = gate >= SEASON.gates ? 0 : Math.ceil((1 - gateProgress) * SEASON.daysPerGate)
   const xbg = live ? (live.xbg ?? 0) : SAMPLE.staked
-  const looks = climb({ ...(s.activity ?? NO_ACTIVITY), holder, days, xbg, gate }, s.kept, UNLOCK_ALL)
+  const looks = climb({ ...(s.activity ?? NO_ACTIVITY), holder, days, xbg, gate, prometheus: isLit(), chestplate: isPlated() }, s.kept, UNLOCK_ALL)
   const rows: [string, string][] = live
     ? [
         ['XBG held', live.xbg === null ? 'Not read' : fmt(live.xbg)],
@@ -403,15 +438,27 @@ export function attachAccount(userId: string, handle: string, held: LiveFacts | 
 export const detachAccount = () => swapTo('')
 
 export function equip(id: FinishId) {
-  if (standing(state).looks[id].owned) set({ equipped: id })
+  if (!standing(state).looks[id].owned) return
+  if (id === 'prometheus') set({ fireOff: false })
+  else if (id === 'chestplate') set({ plateOff: false, fireOff: isLit() })
+  else set({ equipped: id, fireOff: isLit(), plateOff: isPlated() })
 }
 
 export function chooseBackground(id: BackgroundId) {
-  if (state.card && standing(state).looks[id].owned) set({ card: { ...state.card, background: id } })
+  // The fire and the plates are the glass, so another background takes them off.
+  if (state.card && standing(state).looks[id].owned) set({ card: { ...state.card, background: id }, fireOff: isLit(), plateOff: isPlated() })
 }
 
 export function chooseEffect(id: EffectId) {
   if (state.card && standing(state).looks[id].owned) set({ card: { ...state.card, effect: id } })
+}
+
+// Puts on whatever kind of look it is. Nothing happens if it is not theirs.
+export function wear(id: Look) {
+  const { kind } = lookInfo(id)
+  if (kind === 'Finish') equip(id as FinishId)
+  else if (kind === 'Background') chooseBackground(id as BackgroundId)
+  else chooseEffect(id as EffectId)
 }
 
 export function claimStamp(id: StampId) {
@@ -438,7 +485,7 @@ export function useViewer() {
 export function useMembership() {
   const s = useHolderState()
   const st = standing(s)
-  return { data: s.card ? { tier: { name: finish(s.equipped).name }, standing: st } : null, isLoading: false }
+  return { data: s.card ? { tier: { name: finish(worn(s)).name }, standing: st } : null, isLoading: false }
 }
 
 export function usePersonalizations() {
@@ -446,8 +493,8 @@ export function usePersonalizations() {
   const st = standing(s)
   return {
     data: {
-      finishes: rare(FINISHES).map((f) => ({ ...f, ...st.looks[f.id], equipped: s.equipped === f.id })),
-      backgrounds: rare(BACKGROUNDS).filter((b) => !HIDDEN.includes(b.id) || st.looks[b.id].owned).map((b) => ({ ...b, ...st.looks[b.id], equipped: s.card?.background === b.id })),
+      finishes: rare(FINISHES).map((f) => ({ ...f, ...st.looks[f.id], equipped: worn(s) === f.id })),
+      backgrounds: rare(BACKGROUNDS).filter((b) => !HIDDEN.includes(b.id) || st.looks[b.id].owned).map((b) => ({ ...b, ...st.looks[b.id], equipped: !isRelic(worn(s)) && s.card?.background === b.id })),
       effects: rare(EFFECTS).map((e) => ({ ...e, ...st.looks[e.id], equipped: (s.card?.effect ?? 'still') === e.id })),
     },
     isLoading: false,

@@ -1,3 +1,4 @@
+import { useFire } from '../apex/lit'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { markQuestsSeen, useNewQuests } from '../fanbase/fresh'
@@ -44,6 +45,7 @@ function useViewport() {
 }
 
 export default function Notch({ paused, onGo, onQuests, onCommunity }: { paused: boolean; onGo: (go: QuestGo) => void; onQuests: () => void; onCommunity: () => void }) {
+  const apex = useFire()
   const reduce = Boolean(useReducedMotion())
   const board = useQuestBoard()
   const moments = useMoments()
@@ -234,7 +236,7 @@ export default function Notch({ paused, onGo, onQuests, onCommunity }: { paused:
       <span className="os-notch-shoulder is-left" aria-hidden="true" />
       <span className="os-notch-shoulder is-right" aria-hidden="true" />
       <motion.div
-        className={`os-notch-island${mode === 'open' ? ' is-open' : ''}`}
+        className={`os-notch-island${mode === 'open' ? ' is-open' : ''}${apex ? ' is-apex' : ''}`}
         initial={false}
         animate={size}
         transition={reduce ? { duration: 0 } : mode === 'nudge' ? SOFT : SPRING}

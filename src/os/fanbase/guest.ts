@@ -30,7 +30,9 @@ if (typeof window !== 'undefined') {
     const { info, provider } = (e as Announce).detail ?? {}
     const id = info?.rdns || info?.uuid
     if (!id || !provider || found.some((f) => f.id === id)) return
-    found = [...found, { id, name: info?.name || 'Wallet', icon: info?.icon?.startsWith('data:image/') ? info.icon : null, eth: provider }]
+    // Some send their icon with stray space around it.
+    const icon = info?.icon?.trim()
+    found = [...found, { id, name: info?.name || 'Wallet', icon: icon && /^data:image\//i.test(icon) ? icon : null, eth: provider }]
     tell()
   })
   window.dispatchEvent(new Event('eip6963:requestProvider'))

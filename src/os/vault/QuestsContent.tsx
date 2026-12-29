@@ -6,14 +6,14 @@ import CallCard from './CallCard'
 import CommunityPane from './CommunityPane'
 import ContribGraph from './ContribGraph'
 import { Dailies, IconShield, QuestRow, Ring } from './Notch'
-import { SEASON } from './holder'
+import { LevelHero } from './SeasonContent'
 import { useQuestBoard, type ChapterId, type QuestGo } from './quests'
 
 // The quest log, the Vault's first tab. Across the top, the holder's year of
 // contributions with their streak and level; below, chapters down the side
 // and the chapter's quests on the right. Today carries the dailies and the
 // streak milestones; Predictions holds today's call, the long ones and the
-// record; Holding and Season 20 fill on their own; Explorer keeps its secrets
+// record; Holding fills on its own; Explorer keeps its secrets
 // as hints.
 
 const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
@@ -27,8 +27,6 @@ export default function QuestsContent({ onGo, start = 'today' }: { onGo: (go: Qu
   const [at, setAt] = useState<ChapterId | 'community'>(start)
   const live = useAccount()
   const ch = board.chapters.find((c) => c.id === at) ?? board.chapters[0]
-  const { level, st } = board
-  const gatePct = Math.round((st.gate / SEASON.gates) * 100)
 
   // Nothing to do here until someone is signed in, so that is all it shows.
   if (live.status === 'loading' && live.returning)
@@ -51,7 +49,8 @@ export default function QuestsContent({ onGo, start = 'today' }: { onGo: (go: Qu
 
   return (
     <div className="vq">
-      <section className="vq-profile" aria-label="Your contributions">
+      <section className="vq-profile" aria-label="Your level and contributions">
+        <LevelHero onSeason={() => onGo('season')} />
         <div className="vq-profile-top">
           <span className="vq-streak-chip">
             <Ring size={18} stroke={2.4} value={board.dailies.filter((d) => d.done).length / board.dailies.length} />
@@ -62,15 +61,6 @@ export default function QuestsContent({ onGo, start = 'today' }: { onGo: (go: Qu
               <IconShield /> {board.shields} {board.shields === 1 ? 'shield' : 'shields'} ready
             </span>
           ) : null}
-          <span className="vq-level">
-            <span className="vq-level-n">Level {level.level}</span>
-            <span className="vq-bar" role="progressbar" aria-label="Progress to the next level" aria-valuemin={0} aria-valuemax={level.need} aria-valuenow={level.into}>
-              <span style={{ width: `${(level.into / level.need) * 100}%` }} />
-            </span>
-            <span className="vq-level-xp">
-              {level.into.toLocaleString('en-GB')} / {level.need.toLocaleString('en-GB')} XP
-            </span>
-          </span>
         </div>
         <ContribGraph days={board.contrib.days} min={9} weekdays />
       </section>
@@ -89,13 +79,12 @@ export default function QuestsContent({ onGo, start = 'today' }: { onGo: (go: Qu
             </span>
           </button>
           {board.chapters.map((c) => {
-            const season = c.id === 'season'
-            const pct = season ? gatePct : c.total ? Math.round((c.got / c.total) * 100) : 0
+            const pct = c.total ? Math.round((c.got / c.total) * 100) : 0
             return (
               <button key={c.id} type="button" className={`vq-chapter${c.id === at ? ' is-on' : ''}`} aria-current={c.id === at ? 'true' : undefined} onClick={() => setAt(c.id)}>
                 <span className="vq-chapter-top">
                   <span>{c.name}</span>
-                  <span className="vq-chapter-count">{season ? (st.holder ? `Gate ${st.gate}` : 'Not started') : `${c.got}/${c.total}`}</span>
+                  <span className="vq-chapter-count">{`${c.got}/${c.total}`}</span>
                 </span>
                 <span className="vq-bar vq-bar-thin" aria-hidden="true">
                   <span style={{ width: `${pct}%` }} />
@@ -170,30 +159,6 @@ export default function QuestsContent({ onGo, start = 'today' }: { onGo: (go: Qu
                 ),
               )}
             </div>
-          ) : null}
-
-          {at === 'season' ? (
-            <>
-              <div className="vq-gate">
-                <div className="vq-gate-top">
-                  <span className="vq-gate-n">{st.holder ? `Gate ${st.gate} of ${SEASON.gates}` : 'Not started'}</span>
-                  <span className="vq-gate-next">
-                    {!st.holder ? 'Starts once a wallet is proven' : st.gate >= SEASON.gates ? 'Season complete' : `Next gate in ${st.daysToGate} ${st.daysToGate === 1 ? 'day' : 'days'}`}
-                  </span>
-                </div>
-                <span className="vq-bar" aria-hidden="true">
-                  <span style={{ width: `${gatePct}%` }} />
-                </span>
-              </div>
-              <div className="vq-list">
-                {SEASON.marks.map((m) => (
-                  <QuestRow key={m.gate} done={st.holder && st.gate >= m.gate} name={m.label} note={`Gate ${m.gate}`} xp="" />
-                ))}
-              </div>
-              <button type="button" className="vq-open" onClick={() => onGo('season')}>
-                Open Season 20
-              </button>
-            </>
           ) : null}
 
           {at === 'first' || at === 'chomp' || at === 'studio' || at === 'holding' ? (

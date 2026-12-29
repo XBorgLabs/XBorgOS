@@ -3,6 +3,7 @@ import { loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { execSync } from 'node:child_process'
+import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -53,14 +54,16 @@ const cardApi: Plugin = {
   name: 'card-api',
   configureServer(server) {
     process.env.CARDS_DATABASE_URL ??= loadEnv('development', __dirname, 'CARDS_').CARDS_DATABASE_URL
-    for (const name of ['card', 'progress']) server.middlewares.use(`/api/${name}`, async (req, res) => {
+    for (const name of ['card', 'progress', 'earn']) server.middlewares.use(`/api/${name}`, async (req, res) => {
       try {
         const chunks: Buffer[] = []
         for await (const c of req) chunks.push(c as Buffer)
-        const api = (await import(pathToFileURL(resolve(__dirname, `api/${name}.js`)).href)) as Record<string, (r: Request) => Promise<Response>>
-        const run = req.method === 'GET' || req.method === 'PUT' ? api[req.method] : null
+        // By its last change, so an edit shows without a restart.
+        const file = resolve(__dirname, `api/${name}.js`)
+        const api = (await import(`${pathToFileURL(file).href}?t=${statSync(file).mtimeMs}`)) as Record<string, (r: Request) => Promise<Response>>
+        const run = req.method === 'GET' || req.method === 'PUT' || req.method === 'POST' ? api[req.method] : null
         const out = run
-          ? await run(new Request(`http://localhost/api/${name}${(req.url ?? '').replace(/^\/(?=\?|$)/, '')}`, { method: req.method, headers: { authorization: req.headers.authorization ?? '', 'content-length': String(req.headers['content-length'] ?? 0) }, body: req.method === 'PUT' ? Buffer.concat(chunks) : undefined }))
+          ? await run(new Request(`http://localhost/api/${name}${(req.url ?? '').replace(/^\/(?=\?|$)/, '')}`, { method: req.method, headers: { authorization: req.headers.authorization ?? '', 'content-length': String(req.headers['content-length'] ?? 0) }, body: req.method === 'GET' ? undefined : Buffer.concat(chunks) }))
           : new Response(null, { status: 405 })
         res.writeHead(out.status, Object.fromEntries(out.headers))
         res.end(await out.text())

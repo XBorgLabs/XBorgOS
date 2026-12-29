@@ -7,21 +7,26 @@ import { assertPublicCopy } from '../../copyGuard'
 // Two ways up. Turning up (streaks, Chomp, secrets, calls, levels) is open to
 // anyone signed in, and what it earns is kept for good: a broken streak never
 // takes a look away. Holding XBG earns the metals, which are there while a
-// wallet is linked.
+// wallet is linked. Prometheus and the Chestplate stand apart: only holding the
+// NFT opens them, and they neither count towards the others nor are ever pointed
+// at as the next one.
 
 export type Look =
-  | 'graphite' | 'steel' | 'violet' | 'funded' | 'gold' | 'season20' | 'signal' | 'obsidian'
+  | 'graphite' | 'steel' | 'violet' | 'funded' | 'gold' | 'season20' | 'signal' | 'obsidian' | 'chestplate' | 'prometheus'
   | 'mist' | 'chrome' | 'warp' | 'neural' | 'swirl' | 'eclipse' | 'plume' | 'aurora' | 'rays' | 'horizon' | 'grass'
   | 'still' | 'glitch' | 'hologram' | 'crt'
 
 // What someone has done on the desktop.
 export type Activity = { streak: number; chomp: number; secrets: number; calls: number; level: number; clicks: number }
 // What their wallet says. All zero without one.
-export type Holding = { holder: boolean; days: number; xbg: number; gate: number }
+export type Holding = { holder: boolean; days: number; xbg: number; gate: number; prometheus?: boolean; chestplate?: boolean }
 export type Facts = Activity & Holding
 export const NO_ACTIVITY: Activity = { streak: 0, chomp: 0, secrets: 0, calls: 0, level: 1, clicks: 0 }
 
-type Count = keyof Omit<Facts, 'holder'> | 'wallet' | 'looks'
+// Opened by an NFT in the wallet and nothing else.
+export type Relic = 'chestplate' | 'prometheus'
+export const isRelic = (id: string): id is Relic => id === 'chestplate' || id === 'prometheus'
+type Count = keyof Omit<Facts, 'holder' | Relic> | 'wallet' | 'looks' | Relic
 type Rule = { how: string; tag: string; count: Count; need: number }
 
 const START = null
@@ -51,13 +56,16 @@ export const LADDER: Record<Look, Rule | null> = {
 
   steel: { how: 'Prove a wallet', tag: 'Wallet', count: 'wallet', need: 1 },
   funded: { how: 'Hold 10,000 XBG', tag: '10,000 XBG', count: 'xbg', need: 10_000 },
-  hologram: { how: 'Reach gate 6 in Season 20', tag: 'Gate 6', count: 'gate', need: 6 },
-  season20: { how: 'Reach gate 30 in Season 20', tag: 'Gate 30', count: 'gate', need: 30 },
+  hologram: { how: 'Hold for 30 days', tag: '30 days', count: 'days', need: 30 },
+  season20: { how: 'Hold for 90 days', tag: '90 days', count: 'days', need: 90 },
   gold: { how: 'Hold for 365 days', tag: '365 days', count: 'days', need: 365 },
   eclipse: { how: 'Hold for 365 days', tag: '365 days', count: 'days', need: 365 },
 
   obsidian: { how: `Unlock ${COLLECT} other looks`, tag: `${COLLECT} looks`, count: 'looks', need: COLLECT },
   horizon: { how: `Unlock ${COLLECT} other looks`, tag: `${COLLECT} looks`, count: 'looks', need: COLLECT },
+
+  chestplate: { how: 'Hold a Chestplate NFT', tag: 'Chestplate', count: 'chestplate', need: 1 },
+  prometheus: { how: 'Hold a Prometheus NFT', tag: 'Prometheus', count: 'prometheus', need: 1 },
 }
 
 for (const r of Object.values(LADDER)) if (r) [r.how, r.tag].forEach(assertPublicCopy)
@@ -69,12 +77,12 @@ export const RARITY: Look[] = [
   'graphite', 'mist', 'neural', 'still',
   'steel', 'chrome', 'plume', 'crt', 'signal', 'swirl', 'aurora', 'hologram',
   'warp', 'glitch', 'violet', 'funded', 'season20', 'rays', 'gold', 'eclipse',
-  'obsidian', 'horizon', 'grass',
+  'obsidian', 'horizon', 'grass', 'chestplate', 'prometheus',
 ]
 // Not named or shown until someone has it.
 export const HIDDEN: Look[] = ['grass']
 export const byRarity = (a: Look, b: Look) => RARITY.indexOf(a) - RARITY.indexOf(b)
-const HELD: Count[] = ['wallet', 'xbg', 'gate', 'days']
+const HELD: Count[] = ['wallet', 'xbg', 'gate', 'days', 'chestplate', 'prometheus']
 export const earnedByHolding = (id: Look) => HELD.includes(LADDER[id]?.count ?? 'looks')
 
 const n = (x: number) => Math.floor(x).toLocaleString('en-GB')
@@ -84,6 +92,7 @@ function said(count: Count, have: number, need: number): string {
   if (count === 'level') return `Level ${n(have)} of ${n(need)}`
   if (count === 'gate') return `Gate ${n(have)} of ${n(need)}`
   if (count === 'wallet') return 'No wallet yet'
+  if (isRelic(count)) return 'Not in your wallet'
   return `${n(have)} of ${n(need)}`
 }
 
@@ -102,10 +111,10 @@ export function climb(f: Facts, kept: readonly string[] = [], all = false): Reco
       out[id] = { owned: true, how: 'Every card starts with it', tag: '', have: 1, need: 1, said: '' }
       continue
     }
-    const raw = r.count === 'looks' ? looks : r.count === 'wallet' ? Number(f.holder) : HELD.includes(r.count) && !f.holder ? 0 : f[r.count]
+    const raw = r.count === 'looks' ? looks : isRelic(r.count) ? Number(Boolean(f[r.count])) : r.count === 'wallet' ? Number(f.holder) : HELD.includes(r.count) && !f.holder ? 0 : f[r.count]
     const owned = all || raw >= r.need || (!earnedByHolding(id) && kept.includes(id))
     const have = Math.min(raw, r.need)
-    if (owned && r.count !== 'looks') looks++
+    if (owned && r.count !== 'looks' && !isRelic(r.count)) looks++
     out[id] = { owned, how: r.how, tag: r.tag, have, need: r.need, said: said(r.count, have, r.need) }
   }
   return out
@@ -117,7 +126,7 @@ export function nextUp(rungs: Record<Look, Rung>): Look | null {
   let best: Look | null = null
   for (const id of LOOKS) {
     const r = rungs[id]
-    if (r.owned || HIDDEN.includes(id)) continue
+    if (r.owned || isRelic(id) || HIDDEN.includes(id)) continue
     if (!best || r.have / r.need > rungs[best].have / rungs[best].need) best = id
   }
   return best
@@ -139,8 +148,7 @@ export const TRACKS: { name: string; tracks: Track[] }[] = [
   {
     name: 'Hold XBG',
     tracks: [
-      { id: 'days', name: 'Days held', looks: ['steel', 'gold', 'eclipse'], go: 'wallet' },
-      { id: 'season', name: 'Season 20', looks: ['hologram', 'season20'], go: 'season' },
+      { id: 'days', name: 'Days held', looks: ['steel', 'hologram', 'season20', 'gold', 'eclipse'], go: 'wallet' },
       { id: 'xbg', name: 'XBG held', looks: ['funded'], go: 'wallet' },
     ],
   },

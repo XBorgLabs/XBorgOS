@@ -1,7 +1,13 @@
 import type { CSSProperties } from 'react'
+import { assertPublicCopy } from '../../copyGuard'
+import Fire from '../apex/Fire'
+import Plates from '../apex/Plates'
+import { useLit } from '../apex/lit'
 import ScrollArea from '../ScrollArea'
 import { finish, fmt, lookInfo, standing, useHolderState, type FinishId } from './holder'
-import { HIDDEN, TRACKS, byRarity, type Look, type Track } from './ladder'
+import { PERKS } from './perks'
+import { useQuestBoard } from './quests'
+import { HIDDEN, TRACKS, byRarity, type Look, type Relic, type Track } from './ladder'
 
 // Every look there is to unlock, by how it is earned. A picture goes to the Card
 // tab and is tried on; the words under it go to the activity.
@@ -32,17 +38,83 @@ const GROUPS: { name: string; items: { look: Look; go: Track['go'] | null }[] }[
   ...TRACKS.map((g) => ({ name: g.name, items: g.tracks.flatMap((t) => t.looks.map((look) => ({ look, go: t.go }))).sort((a, b) => byRarity(a.look, b.look)) })),
   { name: 'Rarest', items: [{ look: 'obsidian', go: null }, { look: 'horizon', go: null }, { look: 'grass', go: null }] },
 ]
-const ALL = GROUPS.flatMap((g) => g.items)
+const ALL: Look[] = [...GROUPS.flatMap((g) => g.items.map((i) => i.look)), 'chestplate', 'prometheus']
+
+// The two nobody can earn: they come with an NFT. Both are lit for everyone, so
+// they can see what they are missing, and anyone can try them on.
+const RELICS: Record<Relic, { name: string; gives: string[]; href: string }> = {
+  chestplate: {
+    name: 'Chestplate',
+    gives: ['A card in black armour', 'Your mark on the leaderboard', 'Burns with a Prometheus'],
+    href: 'https://opensea.io/collection/prometheus-chestplate-3',
+  },
+  prometheus: {
+    name: 'Prometheus',
+    gives: ['A card made of fire', 'Your desktop burning', 'An ember cursor'],
+    href: 'https://opensea.io/collection/xborg-prometheus',
+  },
+}
+for (const r of Object.values(RELICS)) [r.name, ...r.gives].forEach(assertPublicCopy)
+
+function RelicPanel({ id, owned, onTry }: { id: Relic; owned: boolean; onTry: () => void }) {
+  const r = RELICS[id]
+  const forged = useLit()
+  return (
+    <section className={`vu-relic is-${id}${owned ? ' is-owned' : ''}`} aria-label={r.name}>
+      {id === 'prometheus' ? <Fire height={0.5} calm className="vu-relic-bg" /> : <span className="vu-relic-bg" aria-hidden="true" />}
+      <span className="vu-relic-card" aria-hidden="true">
+        {id === 'prometheus' ? <Fire height={0.72} calm /> : forged ? <Fire height={1.1} calm /> : null}
+        {id === 'chestplate' ? <Plates forged={forged} /> : null}
+        {owned ? null : (
+          <svg width="18" height="22" viewBox="0 0 9 11">
+            <path d="M2.4 5V3.3a2.1 2.1 0 0 1 4.2 0V5" fill="none" stroke="currentColor" strokeWidth="1.1" />
+            <rect x="0.9" y="4.8" width="7.2" height="5.4" rx="1.4" fill="currentColor" />
+          </svg>
+        )}
+      </span>
+      <div className="vu-relic-text">
+        <h3>{r.name}</h3>
+        <p>{owned ? 'Yours while the NFT is in your wallet' : `Locked until your wallet holds a ${r.name} NFT`}</p>
+        <ul>
+          {r.gives.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      </div>
+      <div className="vu-relic-go">
+        <button type="button" className="vu-relic-try" aria-label={`${owned ? 'Wear' : 'Try on'} the ${r.name} card`} onClick={onTry}>
+          {owned ? 'Wear it' : 'Try it on'}
+        </button>
+        {owned ? null : (
+          <a href={r.href} target="_blank" rel="noreferrer">
+            See the NFTs
+          </a>
+        )}
+      </div>
+    </section>
+  )
+}
 
 export default function UnlocksContent({ onTry, onGo }: { onTry: (id: Look) => void; onGo: (go: Track['go']) => void }) {
   const s = useHolderState()
   const st = standing(s)
+  const { level } = useQuestBoard().level
   return (
     <ScrollArea className="vu" role="region" aria-label="Unlocks">
+      <h2 className="vq-title">Perks</h2>
+      <ul className="vu-perks">
+        {PERKS.map((p) => (
+          <li key={p.level} className={level >= p.level ? 'is-owned' : undefined}>
+            <span className="vu-perk-level">Level {p.level}</span>
+            <span className="vu-name">{p.name}</span>
+            <span className="vu-how">{level >= p.level ? 'Yours' : p.note}</span>
+          </li>
+        ))}
+      </ul>
       <div className="vu-top">
-        <h2 className="vq-title">Unlocks</h2>
+        <h2 className="vq-title">Card looks</h2>
         <span className="vu-count">
-          {ALL.filter((i) => st.looks[i.look].owned).length} of {ALL.length}
+          {ALL.filter((id) => st.looks[id].owned).length} of {ALL.length}
         </span>
       </div>
       {GROUPS.map((g) => (
@@ -88,6 +160,8 @@ export default function UnlocksContent({ onTry, onGo }: { onTry: (id: Look) => v
           </ul>
         </section>
       ))}
+      <RelicPanel id="chestplate" owned={st.looks.chestplate.owned} onTry={() => onTry('chestplate')} />
+      <RelicPanel id="prometheus" owned={st.looks.prometheus.owned} onTry={() => onTry('prometheus')} />
     </ScrollArea>
   )
 }
