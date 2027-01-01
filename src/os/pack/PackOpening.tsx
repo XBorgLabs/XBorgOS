@@ -11,7 +11,7 @@ const HOW: Record<Mode, string> = {
   quiet: 'You held and pledged all season, so it is yours.',
 }
 
-export default function PackOpening({ mode, contents, season, onClose }: { mode: Mode; contents: Contents; season: number; onClose: () => void }) {
+export default function PackOpening({ mode, contents, season, preview, onClose }: { mode: Mode; contents: Contents; season: number; preview?: boolean; onClose: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const pack = useRef<Pack | null>(null)
   const primary = useRef<HTMLButtonElement>(null)
@@ -65,6 +65,8 @@ export default function PackOpening({ mode, contents, season, onClose }: { mode:
     >
       <canvas ref={canvas} className="pk-canvas" data-mode={mode} role="img" aria-label={stage === 'done' ? 'Three open cards' : 'A sealed pack'} />
 
+      {preview ? <p className="pk-preview">Preview. The rewards are samples.</p> : null}
+
       <div className="pk-words" aria-live="polite">
         {stage === 'ready' ? (
           <div className="pk-say">
@@ -82,7 +84,7 @@ export default function PackOpening({ mode, contents, season, onClose }: { mode:
           <div className="pk-say">
             <h2 className="pk-title">{real ? 'You pulled a real card' : 'All three are yours'}</h2>
             <p className="pk-note">
-              {posting ? 'Next we would ask for your address. This mock stops here.' : real ? 'We keep it safe for you until you want it in your hands.' : `The boost starts with Season ${season + 1}.`}
+              {posting ? 'Next we would ask for your address. This preview stops here.' : real ? 'We keep it safe for you until you want it in your hands.' : `The boost starts with Season ${season + 1}.`}
             </p>
             <div className="pk-acts">
               {real && !posting ? (

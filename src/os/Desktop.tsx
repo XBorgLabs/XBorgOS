@@ -36,7 +36,7 @@ import MessagesApp from './MessagesApp'
 import MenuBar from './MenuBar'
 import WallpaperWave from './WallpaperWave'
 import ClickCombo from './ClickCombo'
-import DesktopIcon, { type DesktopItemKind } from './DesktopIcon'
+import DesktopIcon, { PACK_ICONS, isPack, type DesktopItemKind, type PackKind } from './DesktopIcon'
 import MissionControl from './MissionControl'
 import Notifications from './Notifications'
 import OsDock from './OsDock'
@@ -46,6 +46,7 @@ import ChompRun from './ChompRun'
 import ChompIcon, { ChompFace } from './chomp/ChompIcon'
 import { clearBack, startAccount, useAccount } from './fanbase/account'
 import Forge from './vault/Forge'
+import { LIVE_SEASON } from './vault/perks'
 import StakeContent from './stake/StakeContent'
 import { STAKE_TABS, type StakeTab } from './stake/StakeTabs'
 import Tabs from './Tabs'
@@ -76,12 +77,17 @@ type OpenWin = { id: WinId; origin: OsWindowOrigin; cascade: number }
 const PRODUCT_IDS: ProductId[] = ['propr', 'fanbase', 'trigr']
 const isProduct = (id: string): id is ProductId => (PRODUCT_IDS as string[]).includes(id)
 const isDesktopItem = (id: string): id is DesktopItemKind =>
-  id === 'readme' || id === 'docs' || id === 'changelog' || id === 'secret' || id === 'chomp'
+  id === 'readme' || id === 'docs' || id === 'changelog' || id === 'secret' || id === 'chomp' || isPack(id)
 const isInfo = (id: string): id is InfoWin => id.startsWith('info-')
 
 // The left column stays clear of the dock, which reaches over it on small
 // laptops: it moves up as the screen gets shorter, but not into the notifications.
 const CLIENTS_TOP = 'max(380px, min(558px, 100% - 266px))'
+
+// Two ways to open a season pack, side by side so the team can pick one. The
+// rewards inside are samples. Turn off before launch.
+const PACK_TRIAL = true
+const PackOpening = lazy(() => import('./pack/PackOpening'))
 
 const ICONS: {
   kind: DesktopItemKind
@@ -94,14 +100,21 @@ const ICONS: {
   {
     kind: 'readme',
     label: 'about_us.txt',
-    position: { right: 81, bottom: 143 },
+    // Lower on short screens, which keeps it clear of the packs.
+    position: { right: 81, bottom: PACK_TRIAL ? 'clamp(84px, 100% - 667px, 143px)' : 143 },
   },
+  ...(PACK_TRIAL
+    ? [
+        { kind: 'pack-tear' as const, label: 'tear_me.pack', position: { right: 174, top: 346 } },
+        { kind: 'pack-heat' as const, label: 'hold_me.pack', position: { right: 34, top: 346 } },
+      ]
+    : []),
 ]
 // Shown with "Show Hidden Files" in the desktop's right click menu.
 const SECRET_ICON = {
   kind: 'secret' as const,
   label: '.secret',
-  position: { right: 81, bottom: 282 } as CSSProperties,
+  position: (PACK_TRIAL ? { right: 240, bottom: 143 } : { right: 81, bottom: 282 }) as CSSProperties,
 }
 
 // Deep links: ?open=propr opens that window. Copy Link writes these.
@@ -117,6 +130,7 @@ const OPEN_PARAM: Record<string, WinId> = {
   secret: 'secret',
   vault: 'vault',
   chomp: 'chomp',
+  ...(PACK_TRIAL ? { 'pack-tear': 'pack-tear' as const, 'pack-heat': 'pack-heat' as const } : {}),
   // Quests, Season 20 and drops live in the Vault; these land on their tab.
   quests: 'vault',
   unlocks: 'vault',
@@ -136,6 +150,8 @@ const NAMES: Record<string, string> = {
   secret: '.secret',
   vault: 'Vault',
   chomp: 'do_not_delete',
+  'pack-tear': 'tear_me.pack',
+  'pack-heat': 'hold_me.pack',
 }
 
 async function copyText(text: string) {
@@ -155,7 +171,7 @@ async function copyText(text: string) {
   }
 }
 
-const WINDOW_META: Record<DesktopItemKind, { title: string; width: number; top?: number }> = {
+const WINDOW_META: Record<Exclude<DesktopItemKind, PackKind>, { title: string; width: number; top?: number }> = {
   readme: { title: 'about_us.txt', width: 760, top: 150 },
   docs: { title: 'Clients', width: 760, top: 120 },
   changelog: { title: 'Changelog', width: 560 },
@@ -219,6 +235,7 @@ export default function Desktop({
   const [windows, setWindows] = useState<OpenWin[]>([{ id: 'chat', origin: null, cascade: 0 }])
   const [mission, setMission] = useState(false)
   const [selected, setSelected] = useState<DesktopItemKind | null>(null)
+  const [pack, setPack] = useState<PackKind | null>(null)
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({})
   const [wallpaper, setWallpaper] = useState(savedWallpaper)
   const stakeOpen = isStakeScreen(screen)
@@ -348,6 +365,11 @@ export default function Desktop({
   function openWindow(id: WinId) {
     setMission(false)
     track(`open:${id}`)
+    // A pack takes the whole screen instead of a window.
+    if (isPack(id)) {
+      setPack(id)
+      return
+    }
     setWindows((list) => {
       const existing = list.find((w) => w.id === id)
       const rest = list.filter((w) => w.id !== id)
@@ -872,7 +894,7 @@ export default function Desktop({
         </OsWindow>
       )
     }
-    if (w.id === 'earn') return null
+    if (w.id === 'earn' || isPack(w.id)) return null
     const meta = WINDOW_META[w.id]
     if (w.id === 'chomp') {
       return (
@@ -1005,7 +1027,7 @@ export default function Desktop({
               left: p.left !== undefined ? `calc(${p.left}px + ${m.x}px)` : undefined,
               top: p.top !== undefined ? `calc(${typeof p.top === 'number' ? `${p.top}px` : p.top} + ${m.y}px)` : undefined,
               right: p.right !== undefined ? `calc(${p.right}px - ${m.x}px)` : undefined,
-              bottom: p.bottom !== undefined ? `calc(${p.bottom}px - ${m.y}px)` : undefined,
+              bottom: p.bottom !== undefined ? `calc(${typeof p.bottom === 'number' ? `${p.bottom}px` : p.bottom} - ${m.y}px)` : undefined,
             }
             return (
               <DesktopIcon
@@ -1056,6 +1078,21 @@ export default function Desktop({
             setForge(null)
           }}
         />
+      ) : null}
+
+      {pack ? (
+        <Suspense fallback={null}>
+          <PackOpening
+            mode={pack === 'pack-tear' ? 'tear' : 'heat'}
+            contents="real"
+            season={LIVE_SEASON.number}
+            preview
+            onClose={() => {
+              setPack(null)
+              document.querySelector<HTMLElement>(`[data-desktop-item="${pack}"]`)?.focus({ preventScroll: true })
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {PackMock && booted ? (
@@ -1121,6 +1158,7 @@ function iconFor(id: string, size: number): ReactNode {
         </svg>
       </span>
     )
+  if (isPack(id)) return <img src={PACK_ICONS[id]} alt="" width={size} height={size} style={{ objectFit: 'contain' }} />
   if (id === 'readme' || id === 'secret')
     return (
       <img

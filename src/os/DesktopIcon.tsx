@@ -1,7 +1,13 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { ChompFolder } from './chomp/ChompIcon'
+import packHeat from './pack/icon-heat.webp'
+import packTear from './pack/icon-tear.webp'
 
-export type DesktopItemKind = 'docs' | 'changelog' | 'readme' | 'secret' | 'chomp'
+export type PackKind = 'pack-tear' | 'pack-heat'
+export type DesktopItemKind = 'docs' | 'changelog' | 'readme' | 'secret' | 'chomp' | PackKind
+
+export const PACK_ICONS: Record<PackKind, string> = { 'pack-tear': packTear, 'pack-heat': packHeat }
+export const isPack = (id: string): id is PackKind => id in PACK_ICONS
 
 type Sheet = { src: string; left: number; top: number; w: number; h: number; rotate: number; card?: boolean }
 
@@ -104,6 +110,10 @@ export default function DesktopIcon({
       {kind === 'chomp' ? (
         <span className="os-file os-chomp-file" aria-hidden="true">
           <ChompFolder />
+        </span>
+      ) : isPack(kind) ? (
+        <span className="os-file os-pack-file" aria-hidden="true">
+          <img src={PACK_ICONS[kind]} alt="" draggable={false} />
         </span>
       ) : kind === 'readme' || kind === 'secret' ? (
         <span className="os-file" aria-hidden="true">

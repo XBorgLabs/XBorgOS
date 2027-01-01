@@ -108,6 +108,18 @@
   outline-offset: 3px;
 }
 
+.pk-preview {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #a3a3ae;
+  pointer-events: none;
+}
+
 /* In the Vault window: the scene runs to the window's edges, words over it. */
 .os-win-body:has(.pk-inline) {
   overflow: visible;

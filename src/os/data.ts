@@ -212,6 +212,20 @@ export const APP_INFO: Record<string, AppInfo> = {
       { label: 'Controls', value: 'Space or Up to jump, Down to duck' },
     ],
   },
+  'pack-tear': {
+    kind: 'Season pack (preview)',
+    rows: [
+      { label: 'Opens', value: 'Drag across the top to tear it' },
+      { label: 'Inside', value: '3 sample cards' },
+    ],
+  },
+  'pack-heat': {
+    kind: 'Season pack (preview)',
+    rows: [
+      { label: 'Opens', value: 'Press and hold until it splits' },
+      { label: 'Inside', value: '3 sample cards' },
+    ],
+  },
   secret: {
     kind: 'Hidden file',
     rows: [{ label: 'Size', value: '' }],

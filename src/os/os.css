@@ -500,6 +500,27 @@
   transform: translateY(-4px) rotate(-3deg);
 }
 
+/* The two season packs. Smaller on short screens, where the widget above and the
+   file below leave less room. */
+.os-icon[data-desktop-item^='pack-'] {
+  width: 140px;
+  padding: 10px 8px;
+  gap: 12px;
+}
+
+.os-pack-file {
+  width: auto;
+  height: clamp(96px, 100vh - 590px, 148px);
+}
+
+.os-pack-file img {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+}
+
 /* chomp_run.exe: a folder like the Clients one, with Chomp in it. The sheet is 8 by 7 frames, and
    the art has clear space around it, which the margins take back. */
 .os-chomp-file {
@@ -1350,6 +1371,16 @@
   .os-icon[data-desktop-item='chomp'] {
     left: calc(50% - 93px) !important;
     transform-origin: center bottom;
+  }
+  .os-icon[data-desktop-item^='pack-'] {
+    bottom: 240px !important;
+    transform-origin: center bottom;
+  }
+  .os-icon[data-desktop-item='pack-tear'] {
+    left: calc(50% - 130px) !important;
+  }
+  .os-icon[data-desktop-item='pack-heat'] {
+    left: calc(50% - 10px) !important;
   }
   .os-icon[data-desktop-item='readme'] {
     right: 4px !important;
