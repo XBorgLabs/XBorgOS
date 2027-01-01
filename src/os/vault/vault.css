@@ -37,7 +37,6 @@
   /* The card's effect, an SVG filter set by CardEffect. It sits here, above
      the turn, not on the faces: Safari stops hiding a face's back once the
      face itself has a filter. */
-  filter: var(--fx, none);
 }
 
 .hc-tilt[role='button'] {
@@ -486,16 +485,6 @@
   height: 0;
   overflow: hidden;
   pointer-events: none;
-}
-
-/* A filter flattens what is inside it, so while Glitch is on, the turn
-   brings its own perspective. */
-.hc[data-fx='glitch'] .hc-inner {
-  transform: perspective(1200px) rotateY(0deg);
-}
-
-.hc[data-fx='glitch'].is-flipped .hc-inner {
-  transform: perspective(1200px) rotateY(180deg);
 }
 
 /* Hologram: the React Bits ProfileCard foil. A rainbow, diagonal light bars

@@ -5,8 +5,9 @@ import type { EffectId } from './holder'
 // it is chosen; some also have an SVG filter, the standard way to distort
 // live HTML.
 //
-// Glitch: an SVG filter on the whole card (--fx on .hc-tilt), on only during
-//   its bursts, so an idle card costs nothing.
+// Glitch: one scan line runs down the picture and slices of it slip as the line
+//   passes. An SVG filter on .hc-glass (--fxs), so the card itself stays solid
+//   and keeps its depth, and on only while it runs, so an idle card costs nothing.
 // Hologram: a holographic foil in CSS (.fx-holo), after the React Bits
 //   ProfileCard foil (MIT + Commons Clause): a rainbow, diagonal light bars and
 //   a falloff blended together and colour dodged onto the card, moved by the
@@ -20,7 +21,6 @@ export type Fx = Exclude<EffectId, 'still'>
 type Driver = (svg: SVGSVGElement, host: HTMLElement, url: string) => () => void
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
-const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
 const q = (svg: SVGSVGElement, k: string) => svg.querySelector(`[data-k="${k}"]`) as SVGElement
 const attr = (el: SVGElement, name: string, v: number | string) => el.setAttribute(name, typeof v === 'number' ? String(Math.round(v * 100) / 100) : v)
 
@@ -37,39 +37,18 @@ function loop(step: (t: number, dt: number) => void) {
   return () => cancelAnimationFrame(raf)
 }
 
-type Step = { ms: number; apply: () => void }
-
-// Quiet, then a short run of steps, then quiet again. The first burst comes
-// soon after the effect is chosen so it shows straight away.
-function bursts(host: HTMLElement, url: string, idle: [number, number], make: () => Step[], rest: () => void) {
-  let next = performance.now() + 500
-  let steps: Step[] = []
-  let i = 0
-  let until = 0
-  host.style.setProperty('--fx', 'none')
-  return loop(() => {
-    const now = performance.now()
-    if (steps.length) {
-      if (now < until) return
-      i += 1
-      if (i < steps.length) {
-        steps[i].apply()
-        until = now + steps[i].ms
-        return
-      }
-      steps = []
-      rest()
-      host.style.setProperty('--fx', 'none')
-      next = now + rand(idle[0], idle[1])
-    } else if (now >= next) {
-      steps = make()
-      i = 0
-      steps[0].apply()
-      until = now + steps[0].ms
-      host.style.setProperty('--fx', url)
-    }
-  })
-}
+// How the slices fall, by hand so that each run looks meant: where down the
+// picture, how tall, how far across (all as parts of the card) and for how long.
+type Slice = [y: number, h: number, dx: number, ms: number]
+const RUNS: Slice[][] = [
+  [[0.1, 0.055, 0.03, 190], [0.175, 0.012, -0.055, 130], [0.43, 0.085, -0.022, 230], [0.535, 0.016, 0.05, 140], [0.8, 0.04, 0.028, 190]],
+  [[0.06, 0.014, 0.05, 130], [0.27, 0.07, -0.026, 220], [0.36, 0.02, 0.045, 150], [0.62, 0.1, 0.02, 240], [0.9, 0.014, -0.05, 130]],
+  [[0.18, 0.09, 0.022, 230], [0.3, 0.014, -0.05, 140], [0.52, 0.03, 0.036, 180], [0.7, 0.014, -0.055, 130], [0.76, 0.07, -0.024, 210]],
+]
+const SWEEP_MS = 560
+const RUN_MS = 820
+// Parked out of sight, which is how a slice is switched off.
+const AWAY = 3
 
 const RGB_SPLIT = (from: string, r: string, b: string) => (
   <>
@@ -84,19 +63,22 @@ const RGB_SPLIT = (from: string, r: string, b: string) => (
 )
 
 const FILTERS: Record<Fx, ((id: string) => ReactElement) | null> = {
-  // Now and then a brief slip of signal: a few rows shift a hair sideways and
-  // the colour channels part by a pixel, then it is clean again.
+  // Sized as parts of the card, so it is the same at every scale. The slices lie
+  // over the picture rather than cut it, so nothing shows through behind them.
   glitch: (id) => (
-    <filter id={id} x="-14%" y="-4%" width="128%" height="108%" colorInterpolationFilters="sRGB">
-      <feOffset data-k="jolt" in="SourceGraphic" dx="0" dy="0" result="s" />
-      <feTurbulence data-k="bands" type="fractalNoise" baseFrequency="0 0.05" numOctaves={1} seed={1} result="n" />
-      <feComponentTransfer in="n" result="cut">
-        <feFuncR data-k="table" type="discrete" tableValues="0.5" />
-        <feFuncG type="discrete" tableValues="0.5" />
-        <feFuncA type="discrete" tableValues="1" />
-      </feComponentTransfer>
-      <feDisplacementMap data-k="tear" in="s" in2="cut" scale="0" xChannelSelector="R" yChannelSelector="G" result="torn" />
-      {RGB_SPLIT('torn', 'r', 'b')}
+    <filter id={id} x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
+      {RGB_SPLIT('SourceGraphic', 'r', 'b')}
+      {RUNS[0].map((_, i) => (
+        <feOffset key={i} data-k={`s${i}`} in="split" x="0" y={AWAY} width="1" height="0.01" dx="0" dy="0" result={`s${i}`} />
+      ))}
+      <feFlood data-k="line" x="0" y={AWAY} width="1" height="0.005" floodColor="#c9bfff" floodOpacity="0.9" result="line" />
+      <feMerge>
+        <feMergeNode in="SourceGraphic" />
+        {RUNS[0].map((_, i) => (
+          <feMergeNode key={i} in={`s${i}`} />
+        ))}
+        <feMergeNode in="line" />
+      </feMerge>
     </filter>
   ),
 
@@ -118,41 +100,58 @@ const FILTERS: Record<Fx, ((id: string) => ReactElement) | null> = {
 
 const DRIVERS: Record<Fx, Driver> = {
   glitch(svg, host, url) {
-    const jolt = q(svg, 'jolt')
-    const bands = q(svg, 'bands')
-    const table = q(svg, 'table')
-    const tear = q(svg, 'tear')
-    const r = q(svg, 'r')
-    const b = q(svg, 'b')
-    // Mostly 0.5 (no shift); a few rows slip a little either way. Kept
-    // small on purpose: a flicker of signal, not a breakdown.
-    const cuts = () =>
-      Array.from({ length: 14 }, () => (Math.random() < 0.84 ? 0.5 : pick([0.32, 0.42, 0.58, 0.68]))).join(' ')
-    const step = (big: boolean): Step => ({
-      ms: rand(40, 85),
-      apply() {
-        attr(bands, 'seed', Math.floor(rand(1, 900)))
-        attr(bands, 'baseFrequency', `0 ${rand(0.02, 0.06).toFixed(3)}`)
-        attr(table, 'tableValues', cuts())
-        attr(tear, 'scale', big ? rand(10, 16) : rand(3, 8))
-        const s = rand(0.5, big ? 1.6 : 1.1)
-        attr(r, 'dx', -s)
-        attr(b, 'dx', s)
-        attr(jolt, 'dx', Math.random() < 0.1 ? rand(-1, 1) : 0)
-      },
+    const put = (el: SVGElement, name: string, v: number) => el.setAttribute(name, v.toFixed(4))
+    const slices = RUNS[0].map((_, i) => q(svg, `s${i}`))
+    const line = q(svg, 'line')
+    const [r, b] = [q(svg, 'r'), q(svg, 'b')]
+    let run: Slice[] | null = null
+    let side = 1
+    let began = 0
+    let last = -1
+    // Soon after it is chosen, so it shows straight away.
+    let next = performance.now() + 350
+    const enter = () => {
+      if (!run && performance.now() - began > RUN_MS + 500) next = 0
+    }
+    host.addEventListener('pointerenter', enter)
+    const stop = loop(() => {
+      const now = performance.now()
+      if (!run) {
+        if (now < next) return
+        last = (last + 1 + Math.floor(Math.random() * (RUNS.length - 1))) % RUNS.length
+        run = RUNS[last]
+        side = Math.random() < 0.5 ? -1 : 1
+        began = now
+        host.style.setProperty('--fxs', url)
+      }
+      const t = now - began
+      if (t >= RUN_MS) {
+        run = null
+        next = now + rand(5500, 8500)
+        host.style.setProperty('--fxs', 'none')
+        return
+      }
+      const k = t / SWEEP_MS
+      put(line, 'y', k < 1 ? k * 1.02 - 0.01 : AWAY)
+      // The colours part as it starts and close again by the end.
+      const apart = 0.007 * Math.min(1, t / 60) * Math.max(0, 1 - t / RUN_MS) ** 0.6
+      put(r, 'dx', -apart)
+      put(b, 'dx', apart)
+      run.forEach(([y, h, dx, ms], i) => {
+        // Knocked out as the line reaches it, held, then pulled back in.
+        const u = (t - y * SWEEP_MS) / ms
+        const on = u >= 0 && u < 1
+        put(slices[i], 'y', on ? y : AWAY)
+        if (!on) return
+        put(slices[i], 'height', h)
+        put(slices[i], 'dx', side * dx * (u < 0.45 ? 1 : (1 - (u - 0.45) / 0.55) ** 3))
+      })
     })
-    return bursts(
-      host,
-      url,
-      [5200, 11000],
-      () => Array.from({ length: Math.floor(rand(1, 3.6)) }, (_, i) => step(i === 1 && Math.random() < 0.2)),
-      () => {
-        attr(tear, 'scale', 0)
-        attr(r, 'dx', 0)
-        attr(b, 'dx', 0)
-        attr(jolt, 'dx', 0)
-      },
-    )
+    return () => {
+      stop()
+      host.removeEventListener('pointerenter', enter)
+      host.style.removeProperty('--fxs')
+    }
   },
 
   // The foil follows the pointer on a spring (stiffness 120, damping 16, the
@@ -218,10 +217,7 @@ export default function CardEffect({ effect, host }: { effect: Fx; host: RefObje
     const h = host.current
     if (!s || !h) return
     const stop = DRIVERS[effect](s, h, `url(#${id})`)
-    return () => {
-      stop()
-      h.style.removeProperty('--fx')
-    }
+    return stop
   }, [effect, id, host])
 
   return (
