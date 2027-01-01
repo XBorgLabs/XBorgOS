@@ -1,7 +1,7 @@
 import { questSound, setSoundEnabled, useSoundEnabled } from './vault/forgeSound'
 
-// The menu bar's volume switch. The desktop only makes sound in the forge and
-// the quests; this turns both off or on, remembered. Turning it on answers
+// The menu bar's volume switch. The desktop only makes sound in the forge,
+// the quests and the season packs; this turns them off or on, remembered. Turning it on answers
 // with one tap so you hear that it worked.
 export default function VolumeButton() {
   const on = useSoundEnabled()

@@ -36,6 +36,7 @@ import MessagesApp from './MessagesApp'
 import MenuBar from './MenuBar'
 import WallpaperWave from './WallpaperWave'
 import ClickCombo from './ClickCombo'
+import PackSeason, { SEASON_DAYS } from './pack/PackSeason'
 import DesktopIcon, { PACK_ICONS, isPack, type DesktopItemKind, type PackKind } from './DesktopIcon'
 import MissionControl from './MissionControl'
 import Notifications from './Notifications'
@@ -171,6 +172,25 @@ async function copyText(text: string) {
   }
 }
 
+// Chomp Run is hidden. Its folder looks empty and asks not to be deleted, so the
+// way in is to try: he puts up with it twice. Found once, it opens like the rest.
+const FOUND = 'xborg-os-chomp-found'
+function chompFound() {
+  try {
+    return window.localStorage.getItem(FOUND) === '1' || Number(window.localStorage.getItem('xborg-os-chomp')) > 0
+  } catch {
+    return false
+  }
+}
+// What the other files say to the Bin.
+const KEEPS: Partial<Record<DesktopItemKind, string>> = {
+  readme: 'We would rather keep this one',
+  docs: 'The clients would notice',
+  secret: 'Nice try',
+  'pack-tear': 'Open it first',
+  'pack-heat': 'Open it first',
+}
+
 const WINDOW_META: Record<Exclude<DesktopItemKind, PackKind>, { title: string; width: number; top?: number }> = {
   readme: { title: 'about_us.txt', width: 760, top: 150 },
   docs: { title: 'Clients', width: 760, top: 120 },
@@ -236,6 +256,10 @@ export default function Desktop({
   const [mission, setMission] = useState(false)
   const [selected, setSelected] = useState<DesktopItemKind | null>(null)
   const [pack, setPack] = useState<PackKind | null>(null)
+  const [found, setFound] = useState(chompFound)
+  const pokes = useRef(0)
+  // The packs start ready to open. The explainer between them moves the season.
+  const [packDay, setPackDay] = useState(SEASON_DAYS)
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({})
   const [wallpaper, setWallpaper] = useState(savedWallpaper)
   const stakeOpen = isStakeScreen(screen)
@@ -296,7 +320,7 @@ export default function Desktop({
     openVault({ tab: 'season' })
   }
   function trackGo(go: Track['go'] | 'community') {
-    if (go === 'chomp') openWindow('chomp')
+    if (go === 'chomp') found ? openWindow('chomp') : say('Chomp is hiding. One file really wants to be left alone.')
     else if (go === 'season') setVaultTab('season')
     else if (go === 'wallet') holder.card?.holder ? setVaultTab('card') : goLink()
     else {
@@ -367,7 +391,8 @@ export default function Desktop({
     track(`open:${id}`)
     // A pack takes the whole screen instead of a window.
     if (isPack(id)) {
-      setPack(id)
+      if (packDay < SEASON_DAYS) say('Locked until the season ends')
+      else setPack(id)
       return
     }
     setWindows((list) => {
@@ -478,6 +503,10 @@ export default function Desktop({
       resetHolder()
       resetQuests()
       setForge(null)
+      // Chomp goes back to sleep, so he can be found again.
+      window.localStorage.removeItem(FOUND)
+      pokes.current = 0
+      setFound(false)
       say('Holder demo reset')
     }
     window.addEventListener('keydown', onKey)
@@ -521,8 +550,38 @@ export default function Desktop({
 
   // ---------- Right click menus ----------
 
+  const folder = () => document.querySelector<HTMLElement>('[data-desktop-item="chomp"]')
+  function shakeFolder(far: number) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    folder()?.firstElementChild?.animate(
+      [0, -1, 1, -0.7, 0.6, -0.3, 0].map((k) => ({ transform: `translateX(${k * far}px) rotate(${k * far * 0.4}deg)` })),
+      { duration: 420, easing: 'ease-out' },
+    )
+  }
+  function toBin(id: string) {
+    if (id !== 'chomp') return say(KEEPS[id as DesktopItemKind] ?? 'That one stays')
+    if (found) return say('He lives here now')
+    pokes.current += 1
+    shakeFolder(pokes.current * 5)
+    if (pokes.current === 1) return say('It says do not delete')
+    folder()?.dispatchEvent(new Event('chomp-peek'))
+    if (pokes.current === 2) return say('Something in there moved')
+    say('You woke him up')
+    setFound(true)
+    try {
+      window.localStorage.setItem(FOUND, '1')
+    } catch {
+      // Not remembered: he can be found again.
+    }
+    window.setTimeout(() => openWindow('chomp'), 1300)
+  }
+
   function openTarget(id: string) {
     if (id === 'stake') openStake()
+    else if (id === 'chomp' && !found) {
+      shakeFolder(3)
+      say('This folder is empty. Please do not delete it.')
+    }
     else openWindow(id as WinId)
   }
 
@@ -547,7 +606,9 @@ export default function Desktop({
         onSelect: () => openWindow(`info-${id}`),
       },
       { type: 'separator' },
-      { label: 'Copy Link', shortcut: '⌘C', onSelect: () => copyLink(id) },
+      // A link would give the hiding place away.
+      ...(id === 'chomp' && !found ? [] : [{ label: 'Copy Link', shortcut: '⌘C', onSelect: () => copyLink(id) }]),
+      ...(isDesktopItem(id) ? [{ label: 'Move to Bin', shortcut: '⌫', onSelect: () => toBin(id) }] : []),
     ]
   }
 
@@ -861,18 +922,20 @@ export default function Desktop({
     }
     if (isInfo(w.id)) {
       const target = w.id.slice(5)
-      const info = APP_INFO[target]
+      const hiding = target === 'chomp' && !found
+      const info = hiding ? { kind: 'Folder', rows: [{ label: 'Contents', value: 'Empty' }, { label: 'Note', value: 'Do not delete' }] } : APP_INFO[target]
+      const icon = (size: number) => (hiding ? <img src="/os/folder-front.svg" alt="" width={size} height={size} /> : iconFor(target, size))
       return (
         <OsWindow
           key={w.id}
           {...common}
           title={`${NAMES[target] ?? target} Info`}
-          icon={iconFor(target, 32)}
+          icon={icon(32)}
           width={440}
           top={160}
           className="os-win-app os-win-info"
         >
-          <InfoContent icon={iconFor(target, 48)} name={NAMES[target] ?? target} kind={info?.kind ?? ''} rows={info?.rows ?? []} />
+          <InfoContent icon={icon(48)} name={NAMES[target] ?? target} kind={info?.kind ?? ''} rows={info?.rows ?? []} />
         </OsWindow>
       )
     }
@@ -1036,9 +1099,12 @@ export default function Desktop({
                 label={icon.label}
                 position={position}
                 selected={selected === icon.kind}
+                day={isPack(icon.kind) ? [packDay, SEASON_DAYS] : undefined}
                 onSelect={() => setSelected(icon.kind)}
                 onBlur={() => setSelected((cur) => (cur === icon.kind ? null : cur))}
-                onOpen={() => openWindow(icon.kind)}
+                onOpen={() => openTarget(icon.kind)}
+                onBin={() => toBin(icon.kind)}
+                asleep={icon.kind === 'chomp' && !found}
                 onMove={(dx, dy) =>
                   setMoved((all) => ({
                     ...all,
@@ -1048,6 +1114,8 @@ export default function Desktop({
               />
             )
           })}
+
+          {PACK_TRIAL ? <PackSeason day={packDay} onDay={setPackDay} /> : null}
 
           <AnimatePresence>{windows.map(renderWindow)}</AnimatePresence>
 

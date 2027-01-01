@@ -11,7 +11,9 @@ import './clickCombo.css'
 // Close together at first, so the next is always worth a few more clicks, then
 // each about half as far again. `power` sets the sparks and the shake; clickCombo.css gives each its colour.
 // Past the top it gives up on the arena voice, and each line is further off.
-const STEPS = [
+// `hit` is the size a click knocks it to, for the ones that give way instead of
+// jumping; how each of those moves is in clickCombo.css.
+const STEPS: { at: number; say: string; power: number; hit?: number }[] = [
   { at: 5, say: 'Double kill', power: 1 },
   { at: 8, say: 'Triple kill', power: 2 },
   { at: 12, say: 'Quadra kill', power: 3 },
@@ -19,11 +21,11 @@ const STEPS = [
   { at: 27, say: 'Unstoppable', power: 5 },
   { at: 40, say: 'Godlike', power: 6 },
   { at: 60, say: 'Beyond godlike', power: 8 },
-  { at: 90, say: '...ok', power: 0 },
-  { at: 135, say: 'this isn\'t even a button', power: 0 },
+  { at: 90, say: '...ok', power: 1, hit: 0.9 },
+  { at: 135, say: 'this isn\'t even a button', power: 1, hit: 0.88 },
   { at: 200, say: 'the mouse has a family', power: 2 },
-  { at: 290, say: 'HR would like a word', power: 0 },
-  { at: 400, say: 'we ran out of words at 60', power: 0 },
+  { at: 290, say: 'HR would like a word', power: 1 },
+  { at: 400, say: 'we ran out of words at 60', power: 1 },
   { at: 550, say: 'fine. you win. go outside.', power: 9 },
   // The last one hands over the Touch grass background, to anyone signed in.
   { at: 750, say: 'ok. we brought outside to you.', power: 10 },
@@ -102,10 +104,10 @@ export default function ClickCombo() {
       if (final && up) track('clicks:all')
       el.classList.add('is-on')
       if (reduce) return
-      const { power } = STEPS[step]
+      const { power, hit } = STEPS[step]
       if (power) sparks(power)
       text.getAnimations().forEach((a) => a instanceof CSSAnimation || a.cancel())
-      const from = up ? 1.5 + power * 0.05 : 1 + power * 0.02
+      const from = up ? 1.5 + power * 0.05 : (hit ?? 1 + power * 0.02)
       // Each click knocks it about, harder the higher it gets.
       const knock = Array.from({ length: 5 }, (_, i) => {
         const left = power * 1.3 * (1 - i / 5)

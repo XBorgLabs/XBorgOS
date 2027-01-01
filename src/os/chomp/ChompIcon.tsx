@@ -12,7 +12,8 @@ export default function ChompIcon({ size, className }: { size: number; className
 }
 
 // On the desktop the folder is shut. Chomp looks out while the pointer or focus
-// is on it, blinking until it leaves, and never on his own.
+// is on it, blinking until it leaves, and never on his own. Until somebody finds
+// him the folder is `data-asleep` and stays shut, bar the odd "chomp-peek".
 const OPEN = 27 // eyes and paws up, the first of two holds
 const HOLD = 32 // the second hold, after the blink; closing starts here
 const LAST = 54
@@ -59,7 +60,7 @@ export function ChompFolder() {
       else if (wanted()) play()
     }
     const enter = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return
+      if (e.pointerType === 'touch' || icon.dataset.asleep) return
       over = true
       change()
     }
@@ -68,19 +69,29 @@ export function ChompFolder() {
       change()
     }
     const focus = () => {
-      focused = icon.matches(':focus-visible')
+      focused = !icon.dataset.asleep && icon.matches(':focus-visible')
       change()
     }
     const blur = () => {
       focused = false
       change()
     }
+    let shut = 0
+    const peek = () => {
+      over = true
+      change()
+      window.clearTimeout(shut)
+      shut = window.setTimeout(leave, 1500)
+    }
+    icon.addEventListener('chomp-peek', peek)
     icon.addEventListener('pointerenter', enter)
     icon.addEventListener('pointerleave', leave)
     icon.addEventListener('focus', focus)
     icon.addEventListener('blur', blur)
     return () => {
       window.clearTimeout(timer)
+      window.clearTimeout(shut)
+      icon.removeEventListener('chomp-peek', peek)
       icon.removeEventListener('pointerenter', enter)
       icon.removeEventListener('pointerleave', leave)
       icon.removeEventListener('focus', focus)

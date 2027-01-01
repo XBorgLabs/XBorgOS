@@ -51,7 +51,7 @@ export const CHAPTERS: { id: ChapterId; name: string; blurb: string }[] = [
   { id: 'today', name: 'Today', blurb: 'Every visit counts as a contribution and keeps the streak. These three add more, and change every day.' },
   { id: 'calls', name: 'Predictions', blurb: 'One call a day, and a few that run until launch. Three right calls unlock the Signal finish. A wrong one costs nothing.' },
   { id: 'first', name: 'First steps', blurb: 'Set up once, then it runs on its own.' },
-  { id: 'chomp', name: 'Chomp Run', blurb: 'Your best run counts, however many it takes. The file is on the desktop.' },
+  { id: 'chomp', name: 'Chomp Run', blurb: 'Your best run counts, however many it takes. He is hidden on the desktop.' },
   { id: 'studio', name: 'The studio', blurb: 'Look in on what XBorg builds.' },
   { id: 'holding', name: 'Holding', blurb: 'Fills from days held and staked. Nothing to press.' },
   { id: 'explorer', name: 'Explorer', blurb: 'Secrets hidden in the desktop. Five unlock the Swirl background, all nine the Glitch effect.' },
@@ -112,7 +112,7 @@ export const QUESTS: Quest[] = [
   { id: 'wallpaper', chapter: 'explorer', name: 'New view', note: 'The desktop can change its clothes', reward: '+30 XP', xp: 30, on: ['wallpaper'], secret: true },
   { id: 'flip', chapter: 'explorer', name: 'The other side', note: 'Cards have two faces', reward: '+30 XP', xp: 30, on: ['flip'], secret: true },
   { id: 'swipe', chapter: 'explorer', name: 'Swiped away', note: 'Notifications can be flicked', reward: '+30 XP', xp: 30, on: ['swipe'], secret: true },
-  { id: 'chomp', chapter: 'explorer', name: 'Run, Chomp, run', note: 'One desktop file is a game', reward: '+50 XP', xp: 50, on: ['chomp:100'], secret: true },
+  { id: 'chomp', chapter: 'explorer', name: 'Run, Chomp, run', note: 'One file asks to be left alone. Do not listen.', reward: '+50 XP', xp: 50, on: ['chomp:100'], secret: true },
   { id: 'night', chapter: 'explorer', name: 'Night owl', note: 'Some visit after midnight', reward: '+50 XP', xp: 50, on: ['night'], secret: true },
 ]
 

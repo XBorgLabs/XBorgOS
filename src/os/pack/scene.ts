@@ -425,7 +425,7 @@ function slabCase(label: Texture) {
 
 export type Pack = { open: () => void; hold: (on: boolean) => void; skip: () => void; dispose: () => void }
 
-export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents: Contents; season: number; reduce: boolean; onStage: (s: Stage) => void; onHeat?: (h: number) => void }): Pack {
+export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents: Contents; season: number; reduce: boolean; onStage: (s: Stage) => void; onPull?: (k: number, dt: number, side: number) => void; onRun?: (t: number) => void; onSkip?: () => void }): Pack {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.outputColorSpace = SRGBColorSpace
@@ -659,7 +659,6 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
     if (since < 0 && stage !== 'loading') {
       if (o.mode === 'heat') {
         heat = clamp01(heat + (holding ? dt / 1.5 : -dt / 0.9))
-        o.onHeat?.(heat)
         if (heat >= 1) opened()
       } else {
         if (auto) tearTo = Math.min(EDGE, tearTo + dt * EDGE * (inline ? 2.6 : 3.2))
@@ -670,8 +669,10 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
       }
     } else if (since >= 0) {
       since += dt
+      o.onRun?.(since)
       if (since >= (real ? BEAT.doneReal : BEAT.doneBoosts)) go('done')
     }
+    if (since < 0 && stage === 'ready') o.onPull?.(o.mode === 'heat' ? heat : (tear + EDGE) / (EDGE * 2), dt, foil?.u.uDir.value ?? 1)
     pose(Math.max(0, since))
     renderer.render(scene, camera)
   }
@@ -679,6 +680,7 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
     tear = EDGE
     holding = false
     since = 0
+    o.onRun?.(0)
     go('opening')
   }
 
@@ -738,6 +740,7 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
     if (stage === 'loading') return
     tear = EDGE
     since = Math.max(since, real ? BEAT.doneReal : BEAT.doneBoosts)
+    o.onSkip?.()
     go('done')
   }
   return {

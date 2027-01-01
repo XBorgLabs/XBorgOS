@@ -19,12 +19,12 @@
 .combo[data-step='4'] { --ink: #ff8a4c; --size: 33px; --halo: 16px; }
 .combo[data-step='5'] { --ink: #ffd24a; --size: 37px; --halo: 20px; }
 .combo[data-step='6'] { --ink: #ff5a5a; --size: 42px; --halo: 26px; }
-/* Then deadpan: small, grey and still. */
-.combo[data-step='7'],
-.combo[data-step='8'],
-.combo[data-step='10'],
-.combo[data-step='11'] { --ink: #c9c9d2; --size: 14px; }
-.combo[data-step='9'] { --ink: #ff9c9c; --size: 16px; --halo: 6px; }
+/* Then deadpan: smaller and greyer, and each acts out its own line. */
+.combo[data-step='7'] { --ink: #c9c9d2; --size: 24px; }
+.combo[data-step='8'] { --ink: #f5f5f8; --size: 15px; }
+.combo[data-step='9'] { --ink: #ff9c9c; --size: 20px; --halo: 8px; }
+.combo[data-step='10'] { --ink: #f0f0f4; --size: 19px; }
+.combo[data-step='11'] { --ink: #c9c9d2; --size: 19px; }
 .combo[data-step='12'] { --ink: #ffd24a; --size: 26px; --halo: 26px; }
 /* Grass green, for the one that hands some over. */
 .combo[data-step='13'] { --ink: #8fe36b; --size: 24px; --halo: 26px; }
@@ -71,6 +71,85 @@
   .combo.is-on:is([data-step='4'], [data-step='5'], [data-step='6'], [data-step='12'], [data-step='13']) .combo-word {
     animation: combo-shake 0.22s linear infinite;
   }
+}
+
+/* It is one now. */
+.combo[data-step='8'] .combo-word {
+  top: -6px;
+  padding: 11px 16px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #0b0b0f;
+  letter-spacing: -0.01em;
+  text-shadow: none;
+  transform-origin: 50% 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Gives up, and hangs by one end. */
+  .combo.is-on[data-step='7'] .combo-word {
+    transform-origin: 0 0;
+    animation: combo-sag 0.95s 0.12s cubic-bezier(0.3, 0, 0.3, 1) both;
+  }
+  .combo.is-on.is-left[data-step='7'] .combo-word {
+    transform-origin: 100% 0;
+    animation-name: combo-sag-left;
+  }
+  .combo.is-on[data-step='9'] .combo-word {
+    animation: combo-tremble 0.11s linear infinite;
+  }
+  /* Comes a little closer the longer you stay. */
+  .combo.is-on[data-step='10'] .combo-word {
+    animation: combo-loom 2.6s cubic-bezier(0.2, 0, 0.4, 1) both;
+  }
+  .combo.is-on[data-step='11'] .combo-word {
+    animation: combo-type 0.75s steps(25) both;
+  }
+  .combo.is-on[data-step='11'] .combo-word::after {
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 0.95em;
+    margin-left: 4px;
+    vertical-align: -0.12em;
+    background: var(--ink);
+    animation: combo-caret 0.7s steps(1) infinite;
+  }
+}
+
+@keyframes combo-sag {
+  0% { transform: rotate(0); }
+  42% { transform: rotate(34deg); }
+  62% { transform: rotate(17deg); }
+  80% { transform: rotate(28deg); }
+  100% { transform: rotate(24deg); }
+}
+
+@keyframes combo-sag-left {
+  0% { transform: rotate(0); }
+  42% { transform: rotate(-34deg); }
+  62% { transform: rotate(-17deg); }
+  80% { transform: rotate(-28deg); }
+  100% { transform: rotate(-24deg); }
+}
+
+@keyframes combo-tremble {
+  0%, 100% { transform: translate(-1.4px, 0.4px); }
+  50% { transform: translate(1.4px, -0.4px); }
+}
+
+@keyframes combo-loom {
+  from { transform: scale(1); }
+  to { transform: scale(1.9); }
+}
+
+@keyframes combo-type {
+  from { clip-path: inset(-20px 100% -20px 0); }
+  to { clip-path: inset(-20px -20px -20px 0); }
+}
+
+@keyframes combo-caret {
+  50% { opacity: 0; }
 }
 
 @keyframes combo-shake {

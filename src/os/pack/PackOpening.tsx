@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPack, type Contents, type Mode, type Pack, type Stage } from './scene'
+import { setSoundEnabled, useSoundEnabled } from '../vault/forgeSound'
+import { createPackSound, type PackSound } from './sound'
 import './pack.css'
 
 // Opening a season pack: the scene, and the few words around it. `quiet` sits
@@ -14,6 +16,8 @@ const HOW: Record<Mode, string> = {
 export default function PackOpening({ mode, contents, season, preview, onClose }: { mode: Mode; contents: Contents; season: number; preview?: boolean; onClose: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const pack = useRef<Pack | null>(null)
+  const sound = useRef<PackSound | null>(null)
+  const loud = useSoundEnabled()
   const primary = useRef<HTMLButtonElement>(null)
   const [stage, setStage] = useState<Stage>('loading')
   const [posting, setPosting] = useState(false)
@@ -22,11 +26,19 @@ export default function PackOpening({ mode, contents, season, preview, onClose }
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    pack.current = createPack(canvas.current!, { mode, contents, season, reduce, onStage: setStage })
-    return () => pack.current?.dispose()
+    const s = createPackSound({ heat: mode === 'heat', real: contents === 'real' })
+    sound.current = s
+    pack.current = createPack(canvas.current!, { onPull: s?.pull, onRun: s?.run, onSkip: s?.skip, mode, contents, season, reduce, onStage: setStage })
+    return () => {
+      pack.current?.dispose()
+      sound.current?.dispose()
+    }
   }, [mode, contents, season])
 
+  useEffect(() => sound.current?.set(loud), [loud])
+
   useEffect(() => {
+    if (stage === 'ready') sound.current?.ready()
     if (stage === 'done') primary.current?.focus({ preventScroll: true })
   }, [stage])
 
@@ -35,6 +47,7 @@ export default function PackOpening({ mode, contents, season, preview, onClose }
   useEffect(() => {
     if (inline) return
     const key = (e: KeyboardEvent) => {
+      sound.current?.wake()
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
@@ -62,8 +75,15 @@ export default function PackOpening({ mode, contents, season, preview, onClose }
       className={`pk is-${stage}${inline ? ' pk-inline' : ''}`}
       {...(inline ? {} : { role: 'dialog', 'aria-modal': true })}
       aria-label={`Your Season ${season} pack`}
+      onPointerDownCapture={() => sound.current?.wake()}
     >
       <canvas ref={canvas} className="pk-canvas" data-mode={mode} role="img" aria-label={stage === 'done' ? 'Three open cards' : 'A sealed pack'} />
+
+      {inline ? null : (
+        <button type="button" className="pk-sound" aria-pressed={loud} onClick={() => setSoundEnabled(!loud)}>
+          {loud ? 'Sound on' : 'Sound off'}
+        </button>
+      )}
 
       {preview ? <p className="pk-preview">Preview. The rewards are samples.</p> : null}
 
