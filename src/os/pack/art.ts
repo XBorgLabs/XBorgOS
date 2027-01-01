@@ -1,5 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import hero from './chomp.png'
+import { tier, type Kind, type Rarity, type Reward } from './rewards'
 
 // Everything printed on the pack and its cards, drawn here so it stays sharp.
 // Own artwork only: the XBorg mark, the Propr mark and Chomp.
@@ -173,41 +174,158 @@ export const backPrint = () =>
     mark(f, matt(0.14, 1), (CW - s) / 2, (CH - s * 1.05) / 2, s)
   })
 
-// A season boost: columns climbing to the right.
-export const boostPrint = (percent: number, season: number) =>
-  card((g, f) => {
-    wash(g, ['#4a37c9', '#2a1f78', '#130f33'])
+// Each tier's own ink: the field behind, the art on it, and the small print. The
+// colour says how rare a card is before a word is read.
+type Ink = { field: string[]; art: [string, string]; small: string }
+const INKS: Record<Rarity, Ink> = {
+  common: { field: ['#565464', '#2e2d37', '#131217'], art: ['#ffffff', '#8d89a8'], small: '#c8c6d6' },
+  rare: { field: ['#1c74e0', '#113f8c', '#061530'], art: ['#e8f4ff', '#3d9dff'], small: '#b9dcff' },
+  epic: { field: ['#8a2fe8', '#4b178f', '#170630'], art: ['#fbefff', '#b04dff'], small: '#e3c8ff' },
+  legendary: { field: ['#d98a12', '#7a4306', '#1e0f02'], art: ['#fff6da', '#ffae1f'], small: '#ffe0a0' },
+}
+// How much of a mirror the art is.
+const SHINE: Record<Rarity, string> = { common: matt(0.34, 0.75), rare: matt(0.2, 1), epic: matt(0.13, 1), legendary: matt(0.1, 1) }
+
+// The same shape in ink and in foil.
+function shape(g: Ctx, f: Ctx, fill: string | CanvasGradient, shine: string, path: (c: Ctx) => void) {
+  for (const [c, style] of [
+    [g, fill],
+    [f, shine],
+  ] as const) {
+    c.fillStyle = style
+    c.beginPath()
+    path(c)
+    c.fill()
+  }
+}
+const fall = (g: Ctx, y0: number, y1: number, [a, b]: readonly string[]) => {
+  const l = g.createLinearGradient(0, y0, 0, y1)
+  l.addColorStop(0, a)
+  l.addColorStop(1, b)
+  return l
+}
+
+const chevron = (c: Ctx, x: number, y: number, w: number, thick: number) => {
+  const rise = w * 0.52
+  c.moveTo(x, y - rise)
+  c.lineTo(x + w, y)
+  c.lineTo(x + w, y + thick)
+  c.lineTo(x, y - rise + thick)
+  c.lineTo(x - w, y + thick)
+  c.lineTo(x - w, y)
+  c.closePath()
+}
+
+// Something worked out dot by dot, drawn small and let out to fill the card.
+function painted(g: Ctx, w: number, h: number, colour: (x: number, y: number) => [number, number, number]) {
+  const small = sheet(w, h)
+  const img = small.createImageData(w, h)
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const c = colour(i / w, j / h)
+      const o = (j * w + i) * 4
+      for (let k = 0; k < 3; k++) img.data[o + k] = Math.min(255, Math.max(0, c[k] * 255))
+      img.data[o + 3] = 255
+    }
+  small.putImageData(img, 0, 0)
+  g.imageSmoothingEnabled = true
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(small.canvas, 0, 0, CW, CH)
+}
+
+const grain = (x: number, y: number) => {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+  return s - Math.floor(s)
+}
+const soft = (x: number, y: number) => {
+  const [xi, yi] = [Math.floor(x), Math.floor(y)]
+  const u = (x - xi) ** 2 * (3 - 2 * (x - xi))
+  const v = (y - yi) ** 2 * (3 - 2 * (y - yi))
+  return (grain(xi, yi) * (1 - u) + grain(xi + 1, yi) * u) * (1 - v) + (grain(xi, yi + 1) * (1 - u) + grain(xi + 1, yi + 1) * u) * v
+}
+const cloud = (x: number, y: number) => {
+  let [a, t] = [0.5, 0]
+  for (let i = 0; i < 5; i++) {
+    t += a * soft(x, y)
+    x = x * 2.03 + 7.1
+    y = y * 2.03 + 3.7
+    a *= 0.5
+  }
+  return t
+}
+
+// The art, one drawing for each kind of reward. It owns the top two thirds.
+type Draw = (g: Ctx, f: Ctx, r: Reward, ink: Ink, shine: string) => void
+const ART: Partial<Record<Kind, Draw>> = {
+  // Chevrons: more of them for more.
+  xp(g, f, r, ink, shine) {
+    const n = (r.amount ?? 0) >= 1000 ? 4 : (r.amount ?? 0) >= 250 ? 3 : 2
+    const top = 470 - (n * 165) / 2 + 165
+    for (let i = 0; i < n; i++) {
+      const y = top + (n - 1 - i) * 165
+      g.globalAlpha = 0.45 + (0.55 * (i + 1)) / n
+      shape(g, f, fall(g, y - 180, y + 110, ink.art), shine, (c) => chevron(c, CW / 2, y, 322, 96))
+      g.globalAlpha = 1
+    }
+  },
+  // The same chevrons, twice over.
+  double(g, f, _r, ink, shine) {
+    for (const [x, a] of [
+      [CW / 2 - 222, 0.5],
+      [CW / 2 + 222, 1],
+    ])
+      for (let i = 0; i < 3; i++) {
+        const y = 700 - i * 165
+        g.globalAlpha = a
+        shape(g, f, fall(g, y - 160, y + 100, ink.art), shine, (c) => chevron(c, x, y, 204, 92))
+        g.globalAlpha = 1
+      }
+  },
+  // Columns climbing to the right.
+  boost(g, f, r, ink, shine) {
     const n = 6
     const gap = 18
     const w = (CW - 160 - gap * (n - 1)) / n
+    const tall = 420 + Math.min(10, r.amount ?? 1) * 32
     for (let i = 0; i < n; i++) {
-      const h = 130 + (i / (n - 1)) ** 1.7 * 560
+      const h = 120 + (i / (n - 1)) ** 1.7 * (tall - 120)
       const x = 80 + i * (w + gap)
-      const y = 870 - h
-      const l = g.createLinearGradient(0, y, 0, 870)
-      l.addColorStop(0, i === n - 1 ? '#ffffff' : '#b9adff')
-      l.addColorStop(1, '#6c57f5')
-      g.fillStyle = l
-      g.beginPath()
-      g.roundRect(x, y, w, h, 20)
-      g.fill()
-      f.fillStyle = matt(0.16, 1)
-      f.beginPath()
-      f.roundRect(x, y, w, h, 20)
-      f.fill()
+      const l = fall(g, 880 - h, 880, i === n - 1 ? ['#ffffff', ink.art[0]] : ink.art)
+      shape(g, f, l, shine, (c) => c.roundRect(x, 880 - h, w, h, 20))
     }
-    text(g, `+${percent}%`, 70, 1160, 250, 700, '#fff')
-    text(g, 'Season boost', 80, 1262, 62, 600, '#fff')
-    text(g, `Added to your Season ${season} share`, 80, 1340, 48, 500, '#c9c0ff')
-  })
-
-export const proprPrint = () =>
-  card((g, f) => {
-    wash(g, ['#1f9d55', '#0d5a35', '#062418'])
-    const k = 800 / 14.7
+  },
+  // A week of days, and the missed one filled in.
+  streak(g, f, _r, ink, shine) {
+    const w = 104
+    for (let i = 0; i < 7; i++) {
+      const saved = i === 4
+      const x = 80 + i * (w + 22.6)
+      const h = saved ? 560 : 400
+      g.globalAlpha = saved ? 1 : 0.5
+      shape(g, f, saved ? '#ffffff' : fall(g, 320, 720, ink.art), shine, (c) => c.roundRect(x, 520 - h / 2, w, h, w / 2))
+      g.globalAlpha = 1
+    }
+  },
+  // The site's own pointer, in chrome.
+  cursor(g, f, _r, ink, shine) {
+    const l = g.createLinearGradient(236, 110, 760, 940)
+    for (const [at, c] of [[0, '#ffffff'], [0.3, '#8fc4ff'], [0.46, '#123a78'], [0.54, '#eaf5ff'], [0.8, ink.art[1]], [1, '#0b2c63']] as const) l.addColorStop(at, c)
+    const arrow = (c: Ctx) => {
+      const p = [[236, 110], [860, 616], [564, 652], [424, 942]] as const
+      c.moveTo((p[3][0] + p[0][0]) / 2, (p[3][1] + p[0][1]) / 2)
+      p.forEach((q, i) => {
+        const to = p[(i + 1) % 4]
+        c.arcTo(q[0], q[1], to[0], to[1], i === 2 ? 14 : 40)
+      })
+      c.closePath()
+    }
+    shape(g, f, l, shine, arrow)
+  },
+  propr(g, f, _r, ink, shine) {
+    const k = 760 / 14.7
     for (const [c, fill] of [
-      [g, '#7dffb0'],
-      [f, matt(0.15, 1)],
+      [g, fall(g, 8.6, 23.4, ['#ffffff', ink.art[1]])],
+      [f, shine],
     ] as const) {
       c.save()
       c.translate(CW / 2 - 16 * k, 490 - 16 * k)
@@ -216,36 +334,61 @@ export const proprPrint = () =>
       c.fill(new Path2D(PROPR))
       c.restore()
     }
-    text(g, 'Propr', 70, 1160, 200, 700, '#fff')
-    text(g, 'One free challenge', 80, 1262, 62, 600, '#fff')
-    text(g, 'Trade a funded account', 80, 1340, 48, 500, '#a8f5c8')
-  })
-
-export const xpPrint = (xp: number) =>
-  card((g, f) => {
-    wash(g, ['#4b4a57', '#2a2932', '#131217'])
-    for (let i = 0; i < 4; i++) {
-      const y = 780 - i * 165
-      for (const [c, fill] of [
-        [g, ['#77748c', '#9c98b5', '#cbc7e0', '#ffffff'][i]],
-        [f, matt(0.16, 1)],
-      ] as const) {
-        c.fillStyle = fill
+  },
+  // Metal that has not set.
+  finish(g, f) {
+    const bend = (x: number, y: number) => {
+      const a = cloud(x * 2.1 + 1.7, y * 2.9)
+      const b = cloud(x * 2.1 + a * 2.6 + 5.2, y * 2.9 + a * 2.2 + 1.3)
+      return Math.sin((b * 5.4 + y * 1.4 + x * 0.7) * Math.PI * 2) * 0.5 + 0.5
+    }
+    painted(g, 256, 358, (x, y) => {
+      const v = bend(x, y) ** 1.7
+      const dark = 1 - 0.92 * Math.min(1, Math.max(0, (y - 0.5) / 0.24))
+      return [(0.16 + v * 0.84) * dark + 0.04, (0.05 + v * v * 0.84) * dark + 0.01, (0.34 + v * 0.66) * dark + 0.09]
+    })
+    painted(f, 128, 179, (x, y) => [0, 0.1 + bend(x, y) * 0.16, y > 0.72 ? 0.2 : 1])
+  },
+  // Far enough out that it is all dust and starlight.
+  backdrop(g, f) {
+    painted(g, 320, 447, (x, y) => {
+      const a = cloud(x * 2.6, y * 3.4 + 2)
+      const d = cloud(x * 3.2 + a * 2.1, y * 4.1 + a * 1.7 + 9)
+      const band = Math.exp(-(((y - 0.34 + (x - 0.5) * 0.42) * 3.4) ** 2))
+      const gas = Math.max(0, d * 1.9 - 0.5) * band
+      const hot = Math.max(0, gas - 0.42) * 2.1
+      return [0.05 + gas * 0.72 + hot, 0.015 + gas * 0.2 + hot * 0.72, 0.1 + gas * 0.98 + hot * 0.9]
+    })
+    for (let i = 0; i < 240; i++) {
+      const [x, y, s] = [grain(i, 1) * CW, grain(i, 2) * 960, grain(i, 3) ** 9 * 7 + 1.1]
+      g.globalAlpha = 0.35 + grain(i, 4) * 0.65
+      shape(g, f, '#ffffff', matt(0.1, 1), (c) => c.arc(x, y, s, 0, 7))
+    }
+    g.globalAlpha = 1
+  },
+  // Two of these, please.
+  pack(g, f, _r, ink, shine) {
+    for (const [x, y, turn, front] of [
+      [CW / 2 + 120, 470, 0.16, 0],
+      [CW / 2 - 90, 500, -0.1, 1],
+    ]) {
+      const [w, h] = [440, 704]
+      for (const c of [g, f]) {
+        c.save()
+        c.translate(x, y)
+        c.rotate(turn)
+      }
+      shape(g, f, fall(g, -h / 2, h / 2, front ? ['#6d6884', '#3c394b'] : ['#4b4760', '#292636']), matt(0.3, 1), (c) => c.roundRect(-w / 2, -h / 2, w, h, 16))
+      for (const c of [g, f]) {
         c.beginPath()
-        c.moveTo(CW / 2, y - 190)
-        c.lineTo(CW - 190, y)
-        c.lineTo(CW - 190, y + 96)
-        c.lineTo(CW / 2, y - 94)
-        c.lineTo(190, y + 96)
-        c.lineTo(190, y)
-        c.closePath()
-        c.fill()
+        c.roundRect(-w / 2, -h / 2, w, h, 16)
+        c.clip()
+        mark(c, c === g ? fall(g, 0, 19, ink.art) : shine, -w * 0.4, -w * 0.42, w * 0.8)
+        c.restore()
       }
     }
-    text(g, `+${xp}`, 70, 1160, 250, 700, '#fff')
-    text(g, 'XP', 80, 1262, 62, 600, '#fff')
-    text(g, 'Straight to your level', 80, 1340, 48, 500, '#c8c6d6')
-  })
+  },
+}
 
 function picture(src: string) {
   return new Promise<HTMLImageElement>((done, fail) => {
@@ -256,8 +399,38 @@ function picture(src: string) {
   })
 }
 
+// The words, the same on every card: what it is, large, then what it does.
+function words(g: Ctx, r: Reward, ink: Ink) {
+  const big = r.kind === 'xp' ? `+${(r.amount ?? 0).toLocaleString('en-GB')}` : r.kind === 'boost' ? `+${r.amount}%` : null
+  if (big) {
+    text(g, big, 70, 1160, big.length > 5 ? 220 : 250, 700, '#fff')
+    text(g, r.kind === 'xp' ? 'XP' : 'Season boost', 80, 1262, 62, 600, '#fff')
+  } else {
+    const [a, b] = r.name.split(/ (?=[^ ]*$)/)
+    text(g, a, 74, b ? 1126 : 1236, 128, 700, '#fff')
+    if (b) text(g, b, 74, 1252, 128, 700, '#fff')
+  }
+  text(g, r.note, 80, 1346, 48, 500, ink.small)
+}
+
+export async function rewardPrint(r: Reward): Promise<Print> {
+  if (r.kind === 'card') return chompPrint()
+  const ink = INKS[r.rarity]
+  const face = r.kind === 'pet' ? await picture('/os/chomp-face.webp') : null
+  return card((g, f) => {
+    wash(g, ink.field)
+    ART[r.kind]?.(g, f, r, ink, SHINE[r.rarity])
+    if (face) {
+      // He is made of squares, and stays that way.
+      g.imageSmoothingEnabled = false
+      g.drawImage(face, CW / 2 - 400, 110, 800, 800)
+    }
+    words(g, r, ink)
+  })
+}
+
 // The stand in for a real collectible: a Chomp trading card.
-export async function chompPrint(): Promise<Print> {
+async function chompPrint(): Promise<Print> {
   const img = await picture(hero)
   return card((g, f) => {
     g.fillStyle = '#1d1a33'
@@ -294,19 +467,19 @@ export async function chompPrint(): Promise<Print> {
   })
 }
 
-export function labelPrint() {
+// The label in the top of a clear case. Its corner is the tier's colour.
+export function labelPrint(r: Reward, season: number) {
   const g = sheet(1024, 236)
   g.fillStyle = '#f6f5fb'
   g.beginPath()
   g.roundRect(0, 0, 1024, 236, 26)
   g.fill()
-  mark(g, INK, 44, 60, 112)
-  text(g, 'Chomp 001', 200, 108, 68, 700, INK)
-  text(g, 'Sample, not a real card', 200, 172, 46, 600, '#2d2b3d')
-  g.fillStyle = VIOLET
+  text(g, r.name, 50, 108, 72, 700, INK)
+  text(g, `Season ${season}, ${tier(r.rarity).name}. Sample`, 50, 176, 46, 600, '#2d2b3d')
+  g.fillStyle = tier(r.rarity).glow
   g.beginPath()
   g.roundRect(822, 32, 170, 172, 22)
   g.fill()
-  text(g, '10', 907, 150, 104, 700, '#fff', 'center')
+  mark(g, INK, 857, 66, 100)
   return texture(g, true)
 }

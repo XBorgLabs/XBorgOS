@@ -354,22 +354,87 @@ def turn(notes, pan, peak):
     return master(room(x, 1.1, 0.28, 0.32), peak + 2, 1.3)
 
 
-def reveal():
-    """The real card. Everything draws in, then opens. The hit lands 0.6 seconds in."""
+def horn(d, notes, swell, fade, bright=7.0):
+    """Brass, near enough: every harmonic there, and more of the high ones the
+    harder it is blown."""
+    t = secs(d)
+    blow = np.minimum(1, t / swell) ** 1.5 * np.exp(-np.maximum(0, t - swell) / fade)
+    sides = []
+    for side in (-1, 1):
+        x = np.zeros(len(t))
+        for n in notes:
+            for spread in (-3.5, 2.5):
+                f = n * 2 ** ((spread + side * 2) / 1200)
+                turn = 2 * np.pi * f * t + rng.uniform(0, 6.28)
+                for h in range(1, 16):
+                    if f * h < 9000:
+                        x += np.sin(h * turn) / h**0.9 * np.exp(-(h - 1) / (0.6 + bright * blow)) * (200 / n) ** 0.3
+        sides.append(x * blow)
+    x = np.stack(sides, axis=1)
+    return x / np.abs(x).max()
+
+
+def draw_in(m, hit, notes, top, gain=0.5):
+    """Everything is pulled towards the moment, and stops just short of it."""
+    m.add(air(hit, glide(400, top, 1.4), 0.9, lambda u: u**3.2), 0, gain)
+    m.add(glass(hit, notes, 0.2, 0.9)[::-1], 0, gain)
+    a = int((hit - 0.022) * SR)
+    m.x[a : int(hit * SR)] *= np.linspace(1, 0, int(hit * SR) - a)[:, None]
+    m.x[int(hit * SR) :] *= 0
+
+
+def epic():
+    """An Epic card. It draws in, lands, and three glass notes climb away from
+    it. The hit lands 0.45 seconds in."""
+    hit = 0.45
+    m = Mix(2.9)
+    draw_in(m, hit, [A * 4, E * 4], 6500, 0.42)
+    m.add(click(0.006, 0.001, 1900), hit, 0.75)
+    m.add(drop(1.1, 165, A, 0.035, 0.26, 2.2), hit, 0.95)
+    m.add(rings(0.2, [172, 262, 405], [0.05, 0.035, 0.02], [1, 0.7, 0.4]), hit, 0.36)
+    m.add(air(0.7, glide(7600, 2200, 0.5), 1.0, lambda u: np.minimum(1, u / 0.008) * np.exp(-u * 7)), hit, 0.4)
+    # Open fifths, and a low sixth that gives it its shade.
+    m.add(glass(2.3, [A * 2, E * 2, 185.0, A * 4, E * 4], 0.75, 0.5), hit + 0.004, 1.15)
+    for i, (n, pan) in enumerate(((A * 8, -0.55), (739.99, 0.0), (E * 16, 0.55))):
+        x = glass(1.5, [n, n * 2], 0.5, 0.9) * np.array([1 - max(0, pan) * 0.7, 1 + min(0, pan) * 0.7])
+        m.add(x, hit + 0.1 + i * 0.11, 0.62 + i * 0.1)
+    return master(room(m.x, 2.1, 0.6, 0.4, 0.5), -3.5, 1.5, 1.2)
+
+
+def legend():
+    """A Legendary card, the biggest moment there is. It draws in, lands with
+    real weight, a low brass chord opens under it, and light falls from the top.
+    The hit lands 0.6 seconds in."""
     hit = 0.6
-    m = Mix(3.6)
-    pull = air(hit, glide(400, 9000, 1.4), 0.9, lambda u: u**3.2)
-    m.add(pull, 0, 0.5)
-    back = glass(hit, [A * 4, E * 4, A * 8], 0.2, 0.9)[::-1]
-    m.add(back, 0, 0.5)
-    m.x[int((hit - 0.022) * SR) : int(hit * SR)] *= np.linspace(1, 0, int(hit * SR) - int((hit - 0.022) * SR))[:, None]
-    m.add(click(0.007, 0.0013, 1600), hit, 0.85)
-    m.add(drop(1.6, 180, A, 0.045, 0.42, 2.2), hit, 0.95)
-    m.add(rings(0.25, [165, 247, 392], [0.07, 0.05, 0.03], [1, 0.7, 0.4]), hit, 0.38)
-    m.add(air(1.1, glide(9500, 2600, 0.5), 1.1, lambda u: np.minimum(1, u / 0.006) * np.exp(-u * 6)), hit, 0.55)
-    # A major ninth, open and wide, with its third high up where it reads as gold.
-    m.add(glass(3.0, [A * 2, E * 2, A * 4, E * 4, 415.3, 554.37, B * 4, E * 8], 1.05, 0.75), hit + 0.004, 1.7)
-    return master(room(m.x, 2.6, 0.8, 0.42, 0.5), -2.0, 1.5, 1.1)
+    m = Mix(4.9)
+    draw_in(m, hit, [A * 4, E * 4, A * 8], 9500, 0.55)
+    m.add(click(0.007, 0.0013, 1600), hit, 0.9)
+    m.add(drop(2.0, 200, 41.2, 0.05, 0.55, 2.6), hit, 1.05)
+    m.add(drop(0.6, 360, A * 2, 0.03, 0.12, 2.2), hit, 0.45)
+    m.add(rings(0.25, [165, 247, 392], [0.07, 0.05, 0.03], [1, 0.7, 0.4]), hit, 0.4)
+    m.add(air(1.3, glide(10500, 2400, 0.5), 1.2, lambda u: np.minimum(1, u / 0.006) * np.exp(-u * 5.5)), hit, 0.55)
+    # A major, with its ninth: the brass opens over a quarter of a second.
+    m.add(horn(3.2, [A * 2, E * 2, A * 4, 277.18, E * 4], 0.26, 0.75), hit + 0.01, 0.66)
+    m.add(glass(3.9, [A * 2, E * 2, A * 4, E * 4, 415.3, 554.37, B * 4, E * 8], 1.3, 0.75), hit + 0.004, 1.5)
+    # Light coming down: bells, high and apart, slowing as they go.
+    at = hit + 0.34
+    for i, n in enumerate((2637.02, 2217.46, 1975.53, 1760.0, 1318.51, 1108.73, 987.77, 880.0)):
+        pan = (-1) ** i * (0.75 - i * 0.07)
+        x = glass(1.9, [n, n * 1.5], 0.62, 0.5) * np.array([1 - max(0, pan) * 0.8, 1 + min(0, pan) * 0.8])
+        m.add(x, at, 0.5 - i * 0.02)
+        at += 0.085 + i * 0.014
+    m.add(air(2.6, glide(11500, 8500), 0.5, lambda u: np.sin(np.pi * np.minimum(1, u * 1.15)) ** 2 * (0.7 + 0.3 * np.sin(u * 90))), hit + 0.25, 0.07)
+    return master(room(m.x, 3.2, 1.0, 0.44, 0.45), -1.5, 1.6, 1.1)
+
+
+def pick():
+    """Choosing a card: a small, sure magnet."""
+    m = Mix(0.5)
+    m.add(click(0.004, 0.0006, 2400), 0, 0.5)
+    m.add(rings(0.08, [520, 1180, 2460], [0.014, 0.008, 0.004], [1, 0.6, 0.35]), 0, 0.5)
+    m.add(drop(0.2, 170, A * 2, 0.012, 0.035), 0, 0.5)
+    m.add(glass(0.4, [A * 8, E * 8], 0.11, 0.5), 0.002, 0.5)
+    return master(room(m.x, 0.6, 0.16, 0.26), -12, 1.2, 1.0)
 
 
 def seal():
@@ -406,8 +471,10 @@ def main():
         'turnLeft': (turn([A * 8, E * 8], -0.8, -9), 0),
         'turnMid': (turn([B * 4, 739.99], 0.0, -9), 0),
         'turnRight': (turn([E * 8, 880.0], 0.8, -8), 0),
-        'reveal': (reveal(), 0),
+        'epic': (epic(), 0),
+        'legend': (legend(), 0),
         'seal': (seal(), 0),
+        'pick': (pick(), 0),
     }
     # A single spike first. Browsers disagree about how much silence a decoded
     # file starts with, so the player finds the spike and counts from there.

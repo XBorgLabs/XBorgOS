@@ -29,17 +29,18 @@ import {
   type Material,
   type Texture,
 } from 'three'
-import { CARD, PACK, VIOLET, backPrint, boostPrint, chompPrint, foldNormals, labelPrint, loadFonts, packPrint, proprPrint, xpPrint, type Print } from './art'
+import { CARD, PACK, backPrint, foldNormals, labelPrint, loadFonts, packPrint, rewardPrint, type Print } from './art'
+import { KEEP, plan, tier, topOf, type Reward } from './rewards'
 
 // Opening a season pack, in one scene. `tear` is a foil pack you rip along the
 // top, `heat` a case you hold until it splits, `quiet` the foil pack opening by
 // itself inside a window. After that all three are the same: the wrapper leaves,
-// three cards spread out and turn over in order, and a real card is sealed in
-// its case. Every beat is a function of time, so skipping is a jump.
+// three cards spread out and turn over, rarest last, you choose what to keep,
+// and a clear case shuts on it. All the light is the colour of the rarest card
+// inside. Every beat is a function of time, so skipping is a jump.
 
 export type Mode = 'tear' | 'heat' | 'quiet'
-export type Contents = 'boosts' | 'real'
-export type Stage = 'loading' | 'ready' | 'opening' | 'done'
+export type Stage = 'loading' | 'ready' | 'opening' | 'choose' | 'keeping' | 'done'
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const span = (t: number, a: number, b: number) => clamp01((t - a) / (b - a))
@@ -56,8 +57,8 @@ const seeded = (n: number) => {
 const TEAR_Y = PACK.h / 2 - 0.5
 const SLAB = { w: 2.42, h: 3.72, up: 0.3 }
 
-// When each beat starts, in seconds from the moment the pack is open.
-const BEAT = { spread: 0.7, turn: 1.55, each: 0.5, turning: 0.75, last: 2.95, lastTurning: 0.95, centre: 4.1, close: 4.75, shut: 5.3, doneBoosts: 3.5, doneReal: 5.9 }
+// The cards slide apart this long after the pack opens.
+const SPREAD = 0.7
 
 function studio() {
   const s = new Scene()
@@ -131,8 +132,8 @@ function foilGeometry() {
 
 type Foil = { mesh: Group; u: Record<'uTear' | 'uDir' | 'uOpen' | 'uGlow' | 'uHint' | 'uSweep', IUniform<number>>; strip: Group; body: Group }
 
-function foilPack(print: Print, folds: Texture): Foil {
-  const u = { uTear: { value: -9 }, uDir: { value: 1 }, uOpen: { value: 0 }, uGlow: { value: 0 }, uHint: { value: 1 }, uSweep: { value: -2 } }
+function foilPack(print: Print, folds: Texture, glow: Color): Foil {
+  const u = { uTear: { value: -9 }, uDir: { value: 1 }, uOpen: { value: 0 }, uGlow: { value: 0 }, uHint: { value: 1 }, uSweep: { value: -2 }, uLight: { value: glow.clone().lerp(new Color('#ffffff'), 0.3) } }
   const geometry = foilGeometry()
   const make = (part: 0 | 1, back: boolean) => {
     const m = new MeshPhysicalMaterial({
@@ -150,7 +151,7 @@ function foilPack(print: Print, folds: Texture): Foil {
     })
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u, { uPart: { value: part }, uFlip: { value: back ? -1 : 1 } })
-      const shared = `uniform float uTear, uDir, uOpen, uGlow, uHint, uSweep, uPart, uFlip; varying vec2 vP;
+      const shared = `uniform float uTear, uDir, uOpen, uGlow, uHint, uSweep, uPart, uFlip; uniform vec3 uLight; varying vec2 vP;
         float jag(float x){ return ${TEAR_Y.toFixed(3)} + sin(x*9.)*.016 + sin(x*23.+1.)*.012 + (abs(fract(x*7.3)-.5)-.25)*.05; }`
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>\n${shared}`)
@@ -205,7 +206,7 @@ function foilPack(print: Print, folds: Texture): Foil {
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          vec3 light = vec3(.72, .64, 1.);
+          vec3 light = uLight;
           totalEmissiveRadiance += light * uHint * 1.6 * exp(-pow((vP.x - uSweep) * 3.2, 2.)) * exp(-pow(off * 26., 2.));
           float deep = smoothstep(-1.3, 0., off);
           if (!gl_FrontFacing) totalEmissiveRadiance += light * uGlow * deep * 1.7;
@@ -252,7 +253,7 @@ function nearer(poly: Pt[], a: Pt, b: Pt, gap: number): Pt[] {
   return out
 }
 
-function plateCase(print: Print) {
+function plateCase(print: Print, glow: Color) {
   const W = 2.46
   const H = 3.6
   const outline = roundRect(W, H, 0.2).getPoints(10).map((p) => [p.x, p.y] as Pt)
@@ -273,7 +274,7 @@ function plateCase(print: Print) {
     clearcoat: 0.4,
     clearcoatRoughness: 0.3,
     envMapIntensity: 1.15,
-    emissive: new Color(VIOLET),
+    emissive: glow,
     emissiveIntensity: 0,
     transparent: true,
   })
@@ -294,29 +295,29 @@ function plateCase(print: Print) {
     return { mesh, x, y, r: seeded(n + 7), dir: [x / l, y / l, 0.5 + seeded(n + 21) * 1.1], spin: [seeded(n + 3) - 0.5, seeded(n + 11) - 0.5, seeded(n + 17) - 0.5] }
   })
   const core = new ShaderMaterial({
-    uniforms: { uHeat: { value: 0 }, uTime: { value: 0 }, uFade: { value: 1 } },
+    uniforms: { uHeat: { value: 0 }, uTime: { value: 0 }, uFade: { value: 1 }, uGlow: { value: glow } },
     transparent: true,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `${NOISE} varying vec2 vUv; uniform float uHeat, uTime, uFade;
+    fragmentShader: `${NOISE} varying vec2 vUv; uniform float uHeat, uTime, uFade; uniform vec3 uGlow;
       void main(){ vec2 p = (vUv - .5) * vec2(2.46, 3.6);
         float n = fbm(p * 2.1 + vec2(0., -uTime * .5) + fbm(p * 1.6 + uTime * .2) * 1.4);
         // Embers at rest, white by the end. It spreads out from the middle.
         float heat = clamp(.16 + uHeat * 1.25 - length(p) * .2 * (1. - uHeat), 0., 1.4) * (.55 + n * .9);
-        vec3 c = mix(vec3(.05, .03, .14), vec3(.36, .26, 1.), smoothstep(.05, .55, heat));
+        vec3 c = mix(uGlow * .1 + .01, uGlow * 1.1 + .04, smoothstep(.05, .55, heat));
         c = mix(c, vec3(1.), smoothstep(.62, 1.15, heat));
         gl_FragColor = vec4(c * (1. + uHeat), uFade); }`,
   })
-  const glow = new Mesh(flatUv(new ShapeGeometry(roundRect(W - 0.06, H - 0.06, 0.18), 10), W, H), core)
-  glow.position.z = 0.01
-  group.add(glow)
+  const embers = new Mesh(flatUv(new ShapeGeometry(roundRect(W - 0.06, H - 0.06, 0.18), 10), W, H), core)
+  embers.position.z = 0.01
+  group.add(embers)
   return { group, plates, material, core }
 }
 
 // ---------- Light ----------
 
-function halo(w: number, h: number) {
+function halo(w: number, h: number, glow: Color) {
   const m = new ShaderMaterial({
-    uniforms: { uColor: { value: new Color(VIOLET) }, uPower: { value: 0 } },
+    uniforms: { uColor: { value: glow }, uPower: { value: 0 } },
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
@@ -333,21 +334,21 @@ function halo(w: number, h: number) {
   return { mesh, u: m.uniforms as { uColor: IUniform<Color>; uPower: IUniform<number> } }
 }
 
-function beam() {
+function beam(glow: Color) {
   const m = new ShaderMaterial({
-    uniforms: { uPower: { value: 0 }, uTime: { value: 0 }, uTear: { value: -9 }, uDir: { value: 1 } },
+    uniforms: { uPower: { value: 0 }, uTime: { value: 0 }, uTear: { value: -9 }, uDir: { value: 1 }, uGlow: { value: glow } },
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
     premultipliedAlpha: true,
     side: DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; p.x *= 1. + uv.y * .55; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
-    fragmentShader: `${NOISE} varying vec2 vUv; uniform float uPower, uTime, uTear, uDir;
+    fragmentShader: `${NOISE} varying vec2 vUv; uniform float uPower, uTime, uTear, uDir; uniform vec3 uGlow;
       void main(){ float x = (vUv.x - .5) * ${PACK.w.toFixed(2)};
         float open = smoothstep(0., .5, uTear - uDir * x);
         float rays = .55 + .7 * vn(vec2(vUv.x * 7. + uTime * .12, uTime * .25)) * vn(vec2(vUv.x * 17. - uTime * .2, 3.));
         float a = pow(1. - vUv.y, 2.6) * smoothstep(0., .22, vUv.x) * smoothstep(1., .78, vUv.x) * open * rays * uPower;
-        gl_FragColor = vec4(mix(vec3(.45, .36, 1.), vec3(1.), pow(1. - vUv.y, 5.)) * a, 0.);
+        gl_FragColor = vec4(mix(uGlow * .9 + .06, vec3(1.), pow(1. - vUv.y, 5.)) * a, 0.);
         gl_FragColor.rgb += (h21(gl_FragCoord.xy) - .5) / 255. * step(.002, a); }`,
   })
   const mesh = new Mesh(new PlaneGeometry(PACK.w * 0.94, 2.6), m)
@@ -355,14 +356,42 @@ function beam() {
   return { mesh, u: m.uniforms as Record<'uPower' | 'uTime' | 'uTear' | 'uDir', IUniform<number>> }
 }
 
+// What an Epic or a Legendary turns over in front of: shafts of its own light,
+// slow, and one soft wave out as it lands.
+function flare(glow: Color) {
+  const m = new ShaderMaterial({
+    uniforms: { uColor: { value: glow }, uPower: { value: 0 }, uWave: { value: 0 }, uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    premultipliedAlpha: true,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `${NOISE} varying vec2 vUv; uniform vec3 uColor; uniform float uPower, uWave, uTime;
+      void main(){ vec2 p = (vUv - .5) * 2.; float r = length(p); vec2 d = p / max(r, .001);
+        float a = vn(d * 5.2 + uTime * .06 + 4.) * .5 + vn(d * 13. - uTime * .05 + 9.) * .32 + vn(d * 29. + uTime * .03) * .18;
+        float shaft = (smoothstep(.3, .9, a) + .12) * pow(max(0., 1. - r), 2.9) * smoothstep(.02, .3, r);
+        float wave = exp(-pow((r - uWave * .95) * 7.5, 2.)) * pow(1. - uWave, 2.) * step(.001, uWave);
+        float v = (shaft * 2.1 * uPower + wave * .4) * smoothstep(1., .7, r);
+        gl_FragColor = vec4(mix(uColor, vec3(1.), v * .28) * v, 0.);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb += (h21(gl_FragCoord.xy) - .5) / 255. * step(.002, v); }`,
+  })
+  const mesh = new Mesh(new PlaneGeometry(9, 9), m)
+  mesh.renderOrder = -2
+  return { mesh, u: m.uniforms as Record<'uPower' | 'uWave' | 'uTime', IUniform<number>> }
+}
+
 // ---------- Cards ----------
 
-function cardMesh(front: Print, back: Print, shine: number) {
+// How much a face lights itself.
+const FACE = 0.5
+
+function cardMesh(front: Print, back: Print, shine: number, edging: string) {
   const g = new Group()
   const shape = roundRect(CARD.w, CARD.h, 0.11)
   const edge = new Mesh(
     new ExtrudeGeometry(shape, { depth: 0.022, bevelEnabled: false, curveSegments: 10 }),
-    new MeshPhysicalMaterial({ color: 0xd9d6e8, roughness: 0.5 }),
+    new MeshPhysicalMaterial({ color: edging, roughness: 0.45 }),
   )
   edge.position.z = -0.011
   const face = flatUv(new ShapeGeometry(shape, 14), CARD.w, CARD.h)
@@ -382,13 +411,26 @@ function cardMesh(front: Print, back: Print, shine: number) {
       iridescenceIOR: 1.7,
       iridescenceThicknessRange: [180, 520],
     })
-  const f = new Mesh(face, skin(front, 0.5, shine))
+  const lit = skin(front, FACE, shine)
+  const f = new Mesh(face, lit)
   f.position.z = 0.0125
   const b = new Mesh(face, skin(back, 0.22, 0))
   b.rotation.y = Math.PI
   b.position.z = -0.0125
   g.add(edge, f, b)
-  return g
+  // Turn a card's own light down, all the way to a shape in the dark.
+  const skins = [edge.material, lit, b.material].map((m) => ({ m, colour: m.color.clone(), glow: m.emissiveIntensity }))
+  let was = 0
+  const shade = (k: number) => {
+    if (Math.abs(k - was) < 0.002) return
+    was = k
+    for (const x of skins) {
+      x.m.color.copy(x.colour).multiplyScalar(1 - k)
+      x.m.emissiveIntensity = x.glow * (1 - k)
+      x.m.envMapIntensity = 1 - k
+    }
+  }
+  return { group: g, shade, up: 0, chosen: 0, dim: 0 }
 }
 
 function slabCase(label: Texture) {
@@ -423,9 +465,32 @@ function slabCase(label: Texture) {
 
 // ---------- The scene ----------
 
-export type Pack = { open: () => void; hold: (on: boolean) => void; skip: () => void; dispose: () => void }
+export type Pack = {
+  open: () => void
+  hold: (on: boolean) => void
+  skip: () => void
+  // The cards picked so far, the one being looked at, and then the final answer.
+  choose: (picked: number[]) => void
+  look: (i: number) => void
+  keep: (picked: number[]) => void
+  dispose: () => void
+}
+type Hooks = {
+  onStage: (s: Stage) => void
+  onPull?: (k: number, dt: number, side: number) => void
+  onRun?: (t: number) => void
+  onSkip?: () => void
+  onKeep?: (t: number) => void
+  // A card was pressed, or is under the pointer.
+  onTap?: (i: number) => void
+  onLook?: (i: number) => void
+  // Where each card's caption goes, in pixels from the top left.
+  onPlace?: (at: { x: number; y: number; w: number }[]) => void
+}
 
-export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents: Contents; season: number; reduce: boolean; onStage: (s: Stage) => void; onPull?: (k: number, dt: number, side: number) => void; onRun?: (t: number) => void; onSkip?: () => void }): Pack {
+export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Reward[]; picks: number; season: number; reduce: boolean } & Hooks): Pack {
+  const glow = new Color(tier(topOf(o.hand)).glow)
+  const time = plan(o.hand)
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.outputColorSpace = SRGBColorSpace
@@ -437,23 +502,21 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
   const camera = new PerspectiveCamera(26, 1, 0.1, 60)
   const key = new DirectionalLight(0xffffff, 1.6)
   key.position.set(-2, 4, 6)
-  const inside = new PointLight(new Color(VIOLET), 0, 7, 1.6)
+  const inside = new PointLight(glow, 0, 7, 1.6)
   inside.position.set(0, TEAR_Y + 0.7, 0.2)
   scene.add(key, inside)
   const root = new Group()
   scene.add(root)
 
   const inline = o.mode === 'quiet'
-  const real = o.contents === 'real'
   let gone = false
   let raf = 0
   let foil: Foil | null = null
   let ray: ReturnType<typeof beam> | null = null
   let box: ReturnType<typeof plateCase> | null = null
-  let slab: ReturnType<typeof slabCase> | null = null
-  const cards: Group[] = []
-  const halos: ReturnType<typeof halo>[] = []
-  const big = halo(9, 9)
+  type Seat = ReturnType<typeof cardMesh> & { halo: ReturnType<typeof halo>; flare: ReturnType<typeof flare> | null; slab: ReturnType<typeof slabCase> }
+  const seats: Seat[] = []
+  const big = halo(9, 9, glow.clone())
   big.mesh.position.z = -1.2
   root.add(big.mesh)
 
@@ -472,37 +535,36 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
   let heat = 0
   let holding = false
   let since = -1 // Seconds since the pack opened, or -1.
+  let kept = -1 // Seconds since you said what you are keeping, or -1.
+  let picked: number[] = []
   const eye = { x: 0, y: 0, tx: 0, ty: 0 }
   let near = -1
 
   async function build() {
     await loadFonts()
     const [pack, back] = [packPrint(o.season), backPrint()]
-    const last = real ? await chompPrint() : xpPrint(500)
+    const faces = await Promise.all(o.hand.map(rewardPrint))
     if (gone) return
     if (o.mode === 'heat') {
-      box = plateCase(pack)
+      box = plateCase(pack, glow)
       root.add(box.group)
     } else {
-      foil = foilPack(pack, foldNormals())
-      ray = beam()
+      foil = foilPack(pack, foldNormals(), glow)
+      ray = beam(glow)
       foil.mesh.add(ray.mesh)
       root.add(foil.mesh)
     }
-    const prints = [boostPrint(2, o.season + 1), proprPrint(), last]
-    const tints = [VIOLET, '#4ade80', real ? '#ffc24a' : '#d8d4ff']
-    prints.forEach((p, i) => {
-      const c = cardMesh(p, back, i === 2 && real ? 0.12 : 0)
-      const h = halo(5.2, 6)
-      h.u.uColor.value.set(tints[i])
-      cards.push(c)
-      halos.push(h)
-      root.add(c, h.mesh)
+    faces.forEach((face, i) => {
+      const t = tier(o.hand[i].rarity)
+      const c = cardMesh(face, back, [0, 0, 0.1, 0.22][['common', 'rare', 'epic', 'legendary'].indexOf(t.id)], t.glow)
+      const own = new Color(t.glow)
+      const seat: Seat = { ...c, halo: halo(5.2, 6, own), flare: time.turns[i].size ? flare(own) : null, slab: slabCase(labelPrint(o.hand[i], o.season)) }
+      seat.slab.group.visible = false
+      c.group.add(seat.slab.group)
+      seats.push(seat)
+      root.add(c.group, seat.halo.mesh)
+      if (seat.flare) root.add(seat.flare.mesh)
     })
-    if (real) {
-      slab = slabCase(labelPrint())
-      cards[2].add(slab.group)
-    }
     size()
     pose(0)
     await renderer.compileAsync(scene, camera).catch(() => {})
@@ -520,20 +582,47 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
     wide = w / h
     renderer.setSize(w, h, false)
     camera.aspect = wide
+    place()
   }
   const watch = new ResizeObserver(size)
   watch.observe(canvas)
-  function frameUp(k: number) {
-    // What has to fit: the pack alone, then three cards side by side.
-    const from = inline ? [4, 6.9] : [4.4, 6.7]
-    const to = real ? (inline ? [8.6, 6.7] : [9, 6.7]) : inline ? [8, 6.2] : [8.4, 5.6]
-    const w = mix(from[0], to[0], k)
-    const h = mix(from[1], to[1], k)
+  // On a tall screen the three sit as a triangle, the rarest alone below, so
+  // each is big enough to read.
+  const TRIO = [[-1.14, 1.74], [1.14, 1.74], [0, -1.74]]
+  const tall = () => wide < 0.8
+  const home = (i: number) => (tall() ? TRIO[i] : [(i - 1) * 2.34, 0])
+  // Where the ones you keep end up, `n` of them in all.
+  const seatAt = (k: number, n: number) =>
+    n === 3 && tall() ? [TRIO[k][0] * 1.18, TRIO[k][1] * 1.2] : [(k - (n - 1) / 2) * 2.74, 0]
+  // What has to fit, as a width, a height and how far up the middle sits: the
+  // pack alone, then the three cards, then what you kept.
+  type View = [w: number, h: number, up: number]
+  const ALONE: View = inline ? [4, 6.9, 1.05] : [4.4, 6.7, 0.56]
+  const three = (): View => (tall() ? [4.9, 10.6, 1.2] : inline ? [8, 6.9, 1.05] : [8.4, 6.5, 0.66])
+  const yours = (n: number): View => (tall() ? [[4.3, 7.8, 0.75], [5.8, 8.4, 0.75], [5.8, 12.6, 1.3]][n - 1] as View : inline ? [8.9, 7.3, 1.05] : [8.9, 6.8, 0.62])
+  const between = (a: View, b: View, k: number) => a.map((v, i) => mix(v, b[i], k)) as View
+  const reach = ([w, h]: View) => {
     const tan = Math.tan((camera.fov * Math.PI) / 360)
-    camera.position.set(eye.x * 0.25, eye.y * 0.18, Math.max(h / 2 / tan, w / 2 / (tan * wide)))
+    return Math.max(h / 2 / tan, w / 2 / (tan * wide))
+  }
+  function frameUp(k: number, q: number) {
+    const view = between(between(ALONE, three(), k), yours(Math.max(1, picked.length)), q)
+    camera.position.set(eye.x * 0.25, eye.y * 0.18, reach(view))
     camera.lookAt(0, 0, 0)
     camera.updateProjectionMatrix()
-    root.position.y = inline ? 1.05 : 0.56
+    root.position.y = view[2]
+  }
+  // The captions are words on the page, so they need to know where the cards are.
+  function place() {
+    const view = three()
+    const h = canvas.clientHeight
+    const unit = h / (2 * Math.tan((camera.fov * Math.PI) / 360) * reach(view))
+    o.onPlace?.(
+      o.hand.map((_, i) => {
+        const [x, y] = home(i)
+        return { x: canvas.clientWidth / 2 + x * unit, y: h / 2 - (view[2] + y - CARD.h / 2) * unit, w: CARD.w * unit }
+      }),
+    )
   }
 
   // ---------- Where everything is, `t` seconds after opening ----------
@@ -589,63 +678,90 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
     }
 
     // The cards wait inside until the wrapper is off them.
-    const spread = outExpo(span(t, BEAT.spread, BEAT.spread + 1.1))
-    const centre = real ? inOut(span(t, BEAT.centre, BEAT.centre + 0.85)) : 0
-    const shut = real ? outCubic(span(t, BEAT.close, BEAT.shut)) : 0
-    const knock = real && t > BEAT.shut ? Math.exp(-(t - BEAT.shut) * 9) * Math.sin((t - BEAT.shut) * 34) : 0
-    cards.forEach((c, i) => {
-      c.visible = o.mode !== 'heat' || open
-      const final = i === 2 && real
-      const from = final ? BEAT.last : BEAT.turn + i * BEAT.each
-      const f = inOut(span(t, from, from + (final ? BEAT.lastTurning : BEAT.turning)))
-      const lift = Math.sin(Math.PI * f)
-      const birth = o.mode === 'heat' ? mix(0.82, 1, outCubic(span(t, 0, 0.5))) : 1
-      let x = (i - 1) * 2.34 * spread
-      let y = open ? mix(-0.1, 0, span(t, 0, 0.8)) : foil ? foil.mesh.position.y - 0.12 : 0
-      let z = mix((1 - i) * 0.035, 0, spread) + lift * (final ? 1.1 : 0.6)
-      let scale = birth
-      if (real) {
-        if (final) {
-          x = mix(x, 0, centre)
-          y = mix(y, -SLAB.up, centre)
-          z += Math.sin(Math.PI * centre) * 0.9 + centre * 0.35 + knock * 0.05
-          scale *= mix(1, 1.08, centre)
-        } else {
-          x = mix(x, (i ? 1 : -1) * 2.72, centre)
-          z = mix(z, -0.5, centre)
-          scale *= mix(1, 0.86, centre)
-        }
+    const spread = outExpo(span(t, SPREAD, SPREAD + 1.1))
+    const going = kept >= 0
+    const after = Math.max(0, kept)
+    const q = inOut(span(after, 0, KEEP.gather))
+    const shut = outCubic(span(after, KEEP.close, KEEP.shut))
+    const closed = after - KEEP.shut // Seconds since the cases shut.
+    const knock = closed > 0 ? Math.exp(-closed * 9) * Math.sin(closed * 34) : 0
+    const flash = closed > 0 ? Math.exp(-closed * 5) : 0
+    const full = picked.length >= o.picks && o.picks < o.hand.length
+    seats.forEach((c, i) => {
+      const turn = time.turns[i]
+      const k = picked.indexOf(i)
+      const mine = going && k >= 0
+      const lost = going && k < 0
+      const away = lost ? span(after, 0, 0.75) : 0
+      c.group.visible = (o.mode !== 'heat' || open) && away < 1
+      const turned = inOut(span(t, turn.from, turn.from + turn.length))
+      const f = turned * (1 - (lost ? inOut(span(after, 0, 0.6)) : 0))
+      const lift = Math.sin(Math.PI * turned) * [0.6, 0.85, 1.2][turn.size]
+      const ready = open && turned > 0.98 && !lost ? 1 : 0
+      c.up = mix(c.up, near === i && stage !== 'keeping' ? ready : 0, 0.14)
+      c.chosen = mix(c.chosen, k >= 0 && !going ? 1 : 0, 0.16)
+      c.dim = mix(c.dim, stage === 'choose' && full && k < 0 ? 0.62 : 0, 0.12)
+      // While an Epic or a Legendary turns, the others stand back in the dark.
+      const hush = time.turns.reduce((v, n, j) => {
+        if (j === i || !n.size || !open) return v
+        return Math.max(v, [0, 0.5, 0.75][n.size] * smooth(span(t, n.from - 0.25, n.from + 0.3)) * (1 - smooth(span(t, n.from + n.length + 0.25, n.from + n.length + 0.95))))
+      }, 0)
+      const dark = Math.max(hush, c.dim * (1 - c.up * 0.6))
+      c.shade(Math.max(dark, smooth(span(away, 0.05, 0.85))))
+
+      const [hx, hy] = home(i)
+      let x = hx * spread
+      let y = open ? hy * spread - 0.1 * (1 - span(t, 0, 0.8)) + c.chosen * 0.16 : foil ? foil.mesh.position.y - 0.12 : 0
+      let z = mix((1 - i) * 0.035, 0, spread) + lift + c.chosen * 0.3
+      let scale = (o.mode === 'heat' ? mix(0.82, 1, outCubic(span(t, 0, 0.5))) : 1) * (1 + c.chosen * 0.03)
+      if (mine) {
+        const [sx, sy] = seatAt(k, picked.length)
+        x = mix(x, sx, q)
+        y = mix(y, sy - SLAB.up, q)
+        z += Math.sin(Math.PI * q) * 0.8 + q * 0.3 + knock * 0.05
+        scale *= mix(1, picked.length === 1 ? 1.08 : 1, q)
       }
-      const hover = open && f > 0.98 ? 1 : 0
-      const mine = near === i ? hover : 0
-      c.userData.up = mix(c.userData.up ?? 0, mine, 0.14)
-      const up = c.userData.up as number
-      c.position.set(x, y + (hover ? Math.sin(now * 1.2 + i * 1.7) * 0.022 : 0), z + up * 0.22)
+      if (lost) {
+        y -= away * away * 1.5
+        z -= away * 1.8
+        scale *= 1 - away * 0.2
+      }
+      c.group.position.set(x, y + ready * Math.sin(now * 1.2 + i * 1.7) * 0.022, z + c.up * 0.22)
       const bow = Math.sin(Math.PI * spread) * (i - 1) * -0.05
-      const sway = final && centre > 0.99 ? Math.sin((t - BEAT.shut) * 0.9) * 0.16 : 0
+      const sway = mine && closed > 0 ? Math.sin(closed * 0.9 + k * 0.7) * (picked.length === 1 ? 0.16 : 0.09) * Math.min(1, closed) : 0
       const wrap = foil && !open ? foil.mesh.rotation : null
-      c.rotation.set((wrap ? wrap.x : -eye.y * 0.1) - up * eye.y * 0.2, Math.PI * (1 - f) + (wrap ? wrap.y : eye.x * 0.16) + up * eye.x * 0.24 + sway, bow)
-      c.scale.setScalar(scale)
-      const lit = halos[i]
-      const said = span(f, 0.45, 0.75)
-      const settle = 1 - 0.68 * smooth(span(t, from + 0.6, from + 2))
-      lit.mesh.position.set(x, y, z - 0.45)
-      lit.u.uPower.value = open ? said * settle * (final ? 0.5 : 0.42) * (real && !final ? 1 - centre * 0.7 : 1) + (final && t > BEAT.shut ? Math.exp(-(t - BEAT.shut) * 5) * 0.5 : 0) : 0
-      const s = final ? 1.15 : 1
-      lit.mesh.scale.set(s, s, 1)
+      c.group.rotation.set((wrap ? wrap.x : -eye.y * 0.1) - c.up * eye.y * 0.2, Math.PI * (1 - f) + (wrap ? wrap.y : eye.x * 0.16) + c.up * eye.x * 0.24 + sway, bow)
+      c.group.scale.setScalar(scale)
+
+      // Its light: a flare as the face shows, then a glow it keeps.
+      const said = span(turned, 0.45, 0.75)
+      const settle = 1 - 0.68 * smooth(span(t, turn.from + 0.6, turn.from + 2))
+      const left = open ? said * (1 - dark) * clamp01(1 - away * 3) : 0
+      c.halo.mesh.position.set(x, y, z - 0.45)
+      c.halo.u.uPower.value = left * (settle * [0.42, 0.48, 0.55][turn.size] + c.chosen * 0.34) + (mine ? flash * 0.5 : 0)
+      if (c.flare) {
+        const crest = turn.from + turn.length * 0.5
+        const rest = [0, 0.2, 0.3][turn.size]
+        c.flare.mesh.visible = left > 0
+        c.flare.mesh.position.set(x, y + (mine ? q * SLAB.up : 0), z - 0.8)
+        c.flare.mesh.scale.setScalar([0, 0.82, 1.15][turn.size])
+        c.flare.u.uTime.value = now
+        c.flare.u.uPower.value = left * (mix(1.35, rest, smooth(span(t, crest + 0.3, crest + 2))) + c.chosen * 0.2)
+        c.flare.u.uWave.value = mine && closed > 0 ? span(closed, 0, 1) : span(t, crest, crest + 1.1)
+      }
+
+      const seen = mine ? span(after, KEEP.close, KEEP.close + 0.3) : 0
+      c.slab.group.visible = seen > 0
+      if (!seen) return
+      c.slab.front.position.z = mix(2.4, 0.03, shut)
+      c.slab.back.position.z = mix(-2, -0.09, shut)
+      ;(c.slab.front.material as Material).opacity = seen * 0.55
+      ;(c.slab.back.material as Material).opacity = seen * 0.3
+      ;(c.slab.tray.material as Material).opacity = seen * shut * 0.1
+      ;(c.slab.tag.material as Material).opacity = smooth(span(after, KEEP.shut - 0.25, KEEP.shut + 0.05))
     })
-    if (slab) {
-      const seen = span(t, BEAT.close, BEAT.close + 0.3)
-      slab.group.visible = seen > 0
-      slab.front.position.z = mix(2.4, 0.03, shut)
-      slab.back.position.z = mix(-2, -0.09, shut)
-      ;(slab.front.material as Material).opacity = seen * 0.55
-      ;(slab.back.material as Material).opacity = seen * 0.3
-      ;(slab.tray.material as Material).opacity = seen * shut * 0.1
-      ;(slab.tag.material as Material).opacity = smooth(span(t, BEAT.shut - 0.25, BEAT.shut + 0.05))
-    }
     key.position.set(-2 + eye.x * 5, 4 + eye.y * 3, 6)
-    frameUp(open ? inOut(span(t, 0.35, 1.7)) : 0)
+    frameUp(open ? inOut(span(t, 0.35, 1.7)) : 0, going ? q : 0)
   }
 
   // ---------- The clock ----------
@@ -670,7 +786,12 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
     } else if (since >= 0) {
       since += dt
       o.onRun?.(since)
-      if (since >= (real ? BEAT.doneReal : BEAT.doneBoosts)) go('done')
+      if (stage === 'opening' && since >= time.choose) go('choose')
+      if (kept >= 0) {
+        kept += dt
+        o.onKeep?.(kept)
+        if (kept >= KEEP.done) go('done')
+      }
     }
     if (since < 0 && stage === 'ready') o.onPull?.(o.mode === 'heat' ? heat : (tear + EDGE) / (EDGE * 2), dt, foil?.u.uDir.value ?? 1)
     pose(Math.max(0, since))
@@ -699,8 +820,13 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
     return { x: at.x * tan * wide - root.position.x, y: at.y * tan - root.position.y }
   }
   function down(e: PointerEvent) {
-    if (stage !== 'ready' || since >= 0) return
     const p = point(e)
+    if (stage === 'choose') {
+      find()
+      if (near >= 0) o.onTap?.(near)
+      return
+    }
+    if (stage !== 'ready' || since >= 0) return
     if (Math.abs(p.x) > PACK.w * 0.75 || Math.abs(p.y) > PACK.h * 0.6) return
     canvas.setPointerCapture(e.pointerId)
     if (o.mode === 'heat') holding = true
@@ -714,11 +840,18 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
   function move(e: PointerEvent) {
     const p = point(e)
     if (grabbed && foil) tearTo = Math.max(tearTo, Math.min(EDGE, foil.u.uDir.value * p.x))
-    if (since >= 0) {
-      rays.setFromCamera(at, camera)
-      const hit = rays.intersectObjects(cards, true)[0]?.object
-      near = hit ? cards.findIndex((c) => c === hit.parent || c === hit.parent?.parent) : -1
-    }
+    if (since >= 0) find()
+  }
+  function look(i: number) {
+    if (i === near) return
+    near = i
+    canvas.style.cursor = i >= 0 && stage === 'choose' ? 'pointer' : ''
+    o.onLook?.(i)
+  }
+  function find() {
+    rays.setFromCamera(at, camera)
+    const hit = rays.intersectObjects(seats.map((c) => c.group), true)[0]?.object
+    look(hit ? seats.findIndex((c) => c.group === hit.parent || c.group === hit.parent?.parent) : -1)
   }
   const up = () => {
     grabbed = false
@@ -726,7 +859,7 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
   }
   const leave = () => {
     eye.tx = eye.ty = 0
-    near = -1
+    look(-1)
   }
   canvas.addEventListener('pointerdown', down)
   canvas.addEventListener('pointermove', move)
@@ -738,10 +871,15 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
 
   const skip = () => {
     if (stage === 'loading') return
+    if (kept >= 0) {
+      kept = KEEP.done
+      return go('done')
+    }
+    if (stage === 'choose') return
     tear = EDGE
-    since = Math.max(since, real ? BEAT.doneReal : BEAT.doneBoosts)
+    since = Math.max(since, time.choose)
     o.onSkip?.()
-    go('done')
+    go('choose')
   }
   return {
     open: () => {
@@ -754,6 +892,18 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; contents:
       if (stage === 'ready') holding = on
     },
     skip,
+    choose: (next) => {
+      if (kept < 0) picked = next
+    },
+    look,
+    keep: (next) => {
+      if (stage !== 'choose') return
+      picked = next
+      look(-1)
+      kept = o.reduce ? KEEP.done : 0
+      o.onKeep?.(kept)
+      go(o.reduce ? 'done' : 'keeping')
+    },
     dispose: () => {
       gone = true
       cancelAnimationFrame(raf)
