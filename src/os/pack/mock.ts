@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import type { Contents, Mode } from './scene'
+import type { Mode } from './scene'
+
+type Contents = 'boosts' | 'real'
 
 // MOCK, not built. Which version of the pack opening is on show. Set by
 // ?pack=tear, heat or quiet, and ?has=real or boosts, on the dev server only.

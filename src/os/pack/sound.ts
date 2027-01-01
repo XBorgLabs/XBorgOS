@@ -1,6 +1,7 @@
 import { soundEnabled } from '../vault/forgeSound'
 import { CUES, SPIKE } from './cues'
 import file from './pack.mp3'
+import { KEEP, plan, tier, topOf, type Reward } from './rewards'
 
 // Plays the pack's sound in step with the scene. The scene says where it is on
 // every frame: how far the pack is torn or heated, then how long since it
@@ -11,16 +12,21 @@ import file from './pack.mp3'
 type Cue = keyof typeof CUES
 type Beat = { at: number; cue: Cue; level?: number }
 
-// When each sound starts, in seconds after opening. The turns land as a card
-// passes its edge, the reveal as the real one shows its face, and the seal as
-// the case shuts.
-const CARDS: Beat[] = [
-  { at: 0.68, cue: 'spread' },
-  { at: 1.625, cue: 'turnLeft' },
-  { at: 2.125, cue: 'turnMid' },
-]
-const REAL: Beat[] = [...CARDS, { at: 2.825, cue: 'reveal' }, { at: 4.75, cue: 'seal' }]
-const USUAL: Beat[] = [...CARDS, { at: 2.625, cue: 'turnRight' }]
+// When each sound starts, in seconds after opening. A turn lands as the card
+// passes its edge. Epic and Legendary have a sound of their own, which starts
+// early and lands at the same point; `HIT` is how far in that is.
+const HIT = { turn: 0.3, epic: 0.45, legend: 0.6 }
+const TURNS: Cue[] = ['turnLeft', 'turnMid', 'turnRight']
+function score(hand: Reward[]): Beat[] {
+  return [
+    { at: 0.68, cue: 'spread' },
+    ...plan(hand).turns.map((t, i): Beat => {
+      const edge = t.from + t.length / 2
+      return t.size === 2 ? { at: edge - HIT.legend, cue: 'legend' } : t.size ? { at: edge - HIT.epic, cue: 'epic' } : { at: edge - HIT.turn, cue: TURNS[i] }
+    }),
+  ]
+}
+const VOLUME = 0.7
 // Where the two halves meet inside the seal.
 const SHUT = 0.54
 
@@ -30,12 +36,12 @@ const CRACKS = [0.1, 0.22, 0.33, 0.43, 0.52, 0.6, 0.67, 0.73, 0.78, 0.83, 0.87, 
 let sprite: Promise<ArrayBuffer> | null = null
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
-export function createPackSound(o: { heat: boolean; real: boolean }) {
+export function createPackSound(o: { heat: boolean; hand: Reward[] }) {
   const AC = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
   if (!AC) return null
   const c = new AC({ latencyHint: 'interactive' })
   const out = c.createGain()
-  out.gain.value = soundEnabled() ? 0.85 : 0
+  out.gain.value = soundEnabled() ? VOLUME : 0
   // Only catches the moments where two big sounds overlap.
   const limit = c.createDynamicsCompressor()
   limit.threshold.value = -3
@@ -129,7 +135,8 @@ export function createPackSound(o: { heat: boolean; real: boolean }) {
   let cracked = 0
   let opened = false
   let next = 0
-  const beats = o.real ? REAL : USUAL
+  let shut = false
+  const beats = score(o.hand)
 
   return {
     // A press lets the browser start sound, which some hold back until then.
@@ -137,7 +144,7 @@ export function createPackSound(o: { heat: boolean; real: boolean }) {
       if (c.state === 'suspended') c.resume().catch(() => {})
     },
     set(on: boolean) {
-      out.gain.setTargetAtTime(on ? 0.85 : 0, c.currentTime, 0.02)
+      out.gain.setTargetAtTime(on ? VOLUME : 0, c.currentTime, 0.02)
     },
     ready() {
       if (buffer) play(o.heat ? 'arriveCase' : 'arriveFoil')
@@ -179,7 +186,7 @@ export function createPackSound(o: { heat: boolean; real: boolean }) {
         play(b.cue, { wait: b.at - t, level: b.level })
       }
     },
-    // Straight to the end: what was playing lets go, and the last beat lands.
+    // Straight to the choice: what was playing lets go, and the last card lands.
     skip() {
       hush(0.02)
       for (const v of live) {
@@ -188,8 +195,22 @@ export function createPackSound(o: { heat: boolean; real: boolean }) {
       }
       opened = true
       next = beats.length
-      if (o.real) play('seal', { from: SHUT })
-      else play('turnRight', { from: 0.29 })
+      const best = tier(topOf(o.hand)).id
+      if (best === 'legendary') play('legend', { from: HIT.legend - 0.01 })
+      else if (best === 'epic') play('epic', { from: HIT.epic - 0.01 })
+      else play('turnRight', { from: HIT.turn - 0.01 })
+    },
+    // A card picked up, or put back.
+    pick(on: boolean) {
+      play('pick', { rate: on ? 1 : 0.84, level: on ? 1 : 0.7 })
+    },
+    // After you have chosen, `t` seconds in: the rest slide away and it shuts.
+    keep(t: number) {
+      if (!t) play('spread', { level: 0.6, rate: 0.86 })
+      if (shut || t < KEEP.shut - SHUT - 0.06) return
+      shut = true
+      if (t >= KEEP.shut) play('seal', { from: SHUT })
+      else play('seal', { wait: KEEP.shut - SHUT - t })
     },
     dispose() {
       gone = true

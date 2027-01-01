@@ -96,7 +96,7 @@ function ac(): AudioContext | null {
     comp.attack.value = 0.002
     comp.release.value = 0.12
     master = ctx.createGain()
-    master.gain.value = 0.3
+    master.gain.value = 0.25
     master.connect(comp).connect(ctx.destination)
     // The room takes sends only; its low end is cut so the sub stays dry.
     const conv = ctx.createConvolver()

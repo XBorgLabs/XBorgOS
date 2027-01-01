@@ -18,6 +18,8 @@ export const CUES = {
   turnLeft: [23.9014, 1.7188],
   turnMid: [25.7401, 1.6164],
   turnRight: [27.4765, 1.6573],
-  reveal: [29.2538, 5.4039],
-  seal: [34.7777, 3.1024],
+  epic: [29.2538, 4.2063],
+  legend: [33.5801, 6.5934],
+  seal: [40.2935, 3.0706],
+  pick: [43.4841, 0.7676],
 } as const satisfies Record<string, readonly [number, number]>

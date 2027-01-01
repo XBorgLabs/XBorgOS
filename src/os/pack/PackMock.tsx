@@ -16,7 +16,7 @@ export default function PackMock({ onQuiet }: { onQuiet: () => void }) {
   return (
     <>
       {mock.open && mock.mode !== 'quiet' ? (
-        <PackOpening key={mock.n} mode={mock.mode} contents={mock.contents} season={LIVE_SEASON.number} onClose={() => setMock({ open: false })} />
+        <PackOpening key={mock.n} mode={mock.mode} best={mock.contents === 'real' ? 'legendary' : null} season={LIVE_SEASON.number} onClose={() => setMock({ open: false })} />
       ) : null}
       <div className="pk-bar" role="group" aria-label="Mock controls">
         <span className="pk-bar-tag">Mock, not built</span>
@@ -30,7 +30,7 @@ export default function PackMock({ onQuiet }: { onQuiet: () => void }) {
         <span className="pk-bar-set">
           {(['boosts', 'real'] as const).map((c) => (
             <button key={c} type="button" aria-pressed={mock.contents === c} onClick={() => setMock({ contents: c, open: true })}>
-              {c === 'real' ? 'Real card' : 'Usual pack'}
+              {c === 'real' ? 'Legendary' : 'Random'}
             </button>
           ))}
         </span>

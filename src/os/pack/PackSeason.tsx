@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { RARITIES, type Rarity, type Who } from './rewards'
 import './season.css'
 
 // Preview only, for the team: what a pack does over a season. Moving through
-// the days changes the two packs on the desktop.
+// the days changes the two packs on the desktop. The two rows below it set who
+// is opening and how good the next pack is, so every ending can be seen.
 
 export const SEASON_DAYS = 30
 
@@ -13,7 +15,30 @@ const WHEN = (day: number) =>
       ? { title: 'Filling up', note: 'It fills a little every day you stay pledged. There is nothing else to do.' }
       : { title: 'Ready to open', note: 'The season ends and every pack unlocks at once. Double click yours.' }
 
-export default function PackSeason({ day, onDay }: { day: number; onDay: (day: number) => void }) {
+export type PackDemo = { who: Who; best: Rarity | null }
+const WHO: [Who, string][] = [
+  ['holder', 'No NFT'],
+  ['chestplate', 'Chestplate'],
+  ['prometheus', 'Prometheus'],
+]
+const BEST: [Rarity | null, string][] = [[null, 'Random'], ...RARITIES.slice(1).map((r): [Rarity, string] => [r.id, r.name])]
+
+function Row<T>({ label, options, value, onPick }: { label: string; options: [T, string][]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div className="pks-row" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div>
+        {options.map(([id, name]) => (
+          <button key={name} type="button" aria-pressed={value === id} onClick={() => onPick(id)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export default function PackSeason({ day, onDay, demo, onDemo }: { day: number; onDay: (day: number) => void; demo: PackDemo; onDemo: (demo: PackDemo) => void }) {
   const [open, setOpen] = useState(false)
   const [playing, setPlaying] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -78,6 +103,8 @@ export default function PackSeason({ day, onDay }: { day: number; onDay: (day: n
           >
             {playing ? 'Stop' : 'Play the season'}
           </button>
+          <Row label="Opening as" options={WHO} value={demo.who} onPick={(who) => onDemo({ ...demo, who })} />
+          <Row label="Rarest card" options={BEST} value={demo.best} onPick={(best) => onDemo({ ...demo, best })} />
         </div>
       ) : null}
     </div>

@@ -82,6 +82,7 @@
 
 .pk-odds {
   margin: 14px 0 0;
+  text-wrap: balance;
   font-size: 12.5px;
   color: #a3a3ae;
 }
@@ -103,9 +104,71 @@
   color: #fff;
 }
 
+.pk:focus {
+  outline: none;
+}
+
 .pk :focus-visible {
   outline: 2px solid #8572fc;
   outline-offset: 3px;
+}
+
+/* Under each card, once all three are face up: how rare it is, and what. The
+   scene sets where they go. */
+.pk-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pk-tags[hidden] {
+  display: none;
+}
+
+.os .pk-tag {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin-top: 16px;
+  padding: 2px 0;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: auto;
+  animation: pk-in 0.4s var(--os-ease) both;
+}
+
+.pk-tag-tier {
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: rgba(5, 5, 7, 0.78);
+  color: var(--tier);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  transition: background 0.18s, color 0.18s;
+}
+
+.pk-tag:not(:disabled):hover .pk-tag-tier {
+  background: #2a2a33;
+}
+
+.pk-tag[aria-pressed='true'] .pk-tag-tier.pk-tag-tier {
+  background: var(--tier);
+  color: #0b0b0f;
+}
+
+.os .pk-tag:disabled {
+  cursor: default;
+}
+
+/* The card says it already, where there is room to read it. */
+.pk-tag-name {
+  display: none;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.25;
+  color: #fff;
 }
 
 /* The same switch the card forge has. */
@@ -139,6 +202,26 @@
   pointer-events: none;
 }
 
+/* On a tall screen. */
+@media (max-aspect-ratio: 4 / 5) {
+  .os .pk-tag {
+    margin-top: 8px;
+    gap: 2px;
+  }
+  .pk-tag-tier {
+    padding: 4px 9px;
+    font-size: 13px;
+  }
+  .pk-tag-name {
+    display: block;
+  }
+  .pk-preview {
+    box-sizing: border-box;
+    padding-right: 20px;
+    text-align: right;
+  }
+}
+
 /* In the Vault window: the scene runs to the window's edges, words over it. */
 .os-win-body:has(.pk-inline) {
   overflow: visible;
@@ -163,6 +246,10 @@
   inset: 0 -32px -48px;
   width: calc(100% + 64px);
   height: calc(100% + 48px);
+}
+
+.pk-inline .pk-tags {
+  inset: 0 -32px -48px;
 }
 
 .pk-inline .pk-words {
@@ -228,7 +315,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pk,
-  .pk-say {
+  .pk-say,
+  .os .pk-tag {
     animation: none;
   }
 }

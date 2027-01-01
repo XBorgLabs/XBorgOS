@@ -36,7 +36,7 @@ import MessagesApp from './MessagesApp'
 import MenuBar from './MenuBar'
 import WallpaperWave from './WallpaperWave'
 import ClickCombo from './ClickCombo'
-import PackSeason, { SEASON_DAYS } from './pack/PackSeason'
+import PackSeason, { SEASON_DAYS, type PackDemo } from './pack/PackSeason'
 import DesktopIcon, { PACK_ICONS, isPack, type DesktopItemKind, type PackKind } from './DesktopIcon'
 import MissionControl from './MissionControl'
 import Notifications from './Notifications'
@@ -52,7 +52,7 @@ import StakeContent from './stake/StakeContent'
 import { STAKE_TABS, type StakeTab } from './stake/StakeTabs'
 import Tabs from './Tabs'
 import { useApexWatch } from './apex/apex'
-import { useFire } from './apex/lit'
+import { useFire, useLit, usePlated } from './apex/lit'
 import Fire from './apex/Fire'
 import Ignition from './apex/Ignition'
 import SeasonContent from './vault/SeasonContent'
@@ -260,6 +260,11 @@ export default function Desktop({
   const pokes = useRef(0)
   // The packs start ready to open. The explainer between them moves the season.
   const [packDay, setPackDay] = useState(SEASON_DAYS)
+  // Who opens it is whoever the wallet says, until the explainer says otherwise.
+  const [packAs, setPackAs] = useState<PackDemo | null>(null)
+  const lit = useLit()
+  const plated = usePlated()
+  const packDemo: PackDemo = packAs ?? { who: lit ? 'prometheus' : plated ? 'chestplate' : 'holder', best: null }
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({})
   const [wallpaper, setWallpaper] = useState(savedWallpaper)
   const stakeOpen = isStakeScreen(screen)
@@ -1115,7 +1120,7 @@ export default function Desktop({
             )
           })}
 
-          {PACK_TRIAL ? <PackSeason day={packDay} onDay={setPackDay} /> : null}
+          {PACK_TRIAL ? <PackSeason day={packDay} onDay={setPackDay} demo={packDemo} onDemo={setPackAs} /> : null}
 
           <AnimatePresence>{windows.map(renderWindow)}</AnimatePresence>
 
@@ -1152,8 +1157,8 @@ export default function Desktop({
         <Suspense fallback={null}>
           <PackOpening
             mode={pack === 'pack-tear' ? 'tear' : 'heat'}
-            contents="real"
             season={LIVE_SEASON.number}
+            {...packDemo}
             preview
             onClose={() => {
               setPack(null)

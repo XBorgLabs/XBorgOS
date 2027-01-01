@@ -7,5 +7,5 @@ import { setMock, useMock } from './mock'
 export default function PackInline({ children }: { children: ReactNode }) {
   const mock = useMock()
   if (!mock?.open || mock.mode !== 'quiet') return children
-  return <PackOpening key={mock.n} mode="quiet" contents={mock.contents} season={LIVE_SEASON.number} onClose={() => setMock({ open: false })} />
+  return <PackOpening key={mock.n} mode="quiet" best={mock.contents === 'real' ? 'legendary' : null} season={LIVE_SEASON.number} onClose={() => setMock({ open: false })} />
 }
