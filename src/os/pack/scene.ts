@@ -8,6 +8,8 @@ import {
   ExtrudeGeometry,
   Group,
   Mesh,
+  NearestFilter,
+  TextureLoader,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   NeutralToneMapping,
@@ -39,7 +41,9 @@ import { KEEP, plan, tier, topOf, type Reward } from './rewards'
 // and a clear case shuts on it. All the light is the colour of the rarest card
 // inside. Every beat is a function of time, so skipping is a jump.
 
-export type Mode = 'tear' | 'heat' | 'quiet'
+export type Mode = 'tear' | 'heat' | 'quiet' | 'chomp' | 'pull' | 'burn'
+// How the foil comes apart, for the shader.
+const KIND: Record<Mode, number> = { tear: 0, quiet: 0, heat: 0, chomp: 1, pull: 2, burn: 3 }
 export type Stage = 'loading' | 'ready' | 'opening' | 'choose' | 'keeping' | 'done'
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -130,10 +134,10 @@ function foilGeometry() {
   return g
 }
 
-type Foil = { mesh: Group; u: Record<'uTear' | 'uDir' | 'uOpen' | 'uGlow' | 'uHint' | 'uSweep', IUniform<number>>; strip: Group; body: Group }
+type Foil = { mesh: Group; u: Record<'uBurn' | 'uTear' | 'uDir' | 'uOpen' | 'uGlow' | 'uHint' | 'uSweep', IUniform<number>>; strip: Group; body: Group }
 
-function foilPack(print: Print, folds: Texture, glow: Color): Foil {
-  const u = { uTear: { value: -9 }, uDir: { value: 1 }, uOpen: { value: 0 }, uGlow: { value: 0 }, uHint: { value: 1 }, uSweep: { value: -2 }, uLight: { value: glow.clone().lerp(new Color('#ffffff'), 0.3) } }
+function foilPack(print: Print, folds: Texture, kind: number, glow: Color): Foil {
+  const u = { uTear: { value: -9 }, uDir: { value: 1 }, uOpen: { value: 0 }, uGlow: { value: 0 }, uHint: { value: 1 }, uSweep: { value: -2 }, uBurn: { value: 0 }, uKind: { value: kind }, uLight: { value: glow.clone().lerp(new Color('#ffffff'), 0.3) } }
   const geometry = foilGeometry()
   const make = (part: 0 | 1, back: boolean) => {
     const m = new MeshPhysicalMaterial({
@@ -151,8 +155,12 @@ function foilPack(print: Print, folds: Texture, glow: Color): Foil {
     })
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u, { uPart: { value: part }, uFlip: { value: back ? -1 : 1 } })
-      const shared = `uniform float uTear, uDir, uOpen, uGlow, uHint, uSweep, uPart, uFlip; uniform vec3 uLight; varying vec2 vP;
-        float jag(float x){ return ${TEAR_Y.toFixed(3)} + sin(x*9.)*.016 + sin(x*23.+1.)*.012 + (abs(fract(x*7.3)-.5)-.25)*.05; }`
+      const shared = `uniform float uTear, uDir, uOpen, uGlow, uHint, uSweep, uPart, uFlip, uBurn, uKind; uniform vec3 uLight; varying vec2 vP;
+        float jag(float x){
+          if (uKind > 1.5) return 0.;
+          // Three bites, with teeth marks.
+          if (uKind > .5) return ${(TEAR_Y - 0.12).toFixed(3)} - sqrt(max(0., 1. - pow(fract((x + 1.25) / .834) * 2. - 1., 2.))) * .42 - abs(fract(x * 6.) - .5) * .07;
+          return ${TEAR_Y.toFixed(3)} + sin(x*9.)*.016 + sin(x*23.+1.)*.012 + (abs(fract(x*7.3)-.5)-.25)*.05; }`
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>\n${shared}`)
         .replace(
@@ -162,7 +170,7 @@ function foilPack(print: Print, folds: Texture, glow: Color): Foil {
           vP = vec2(position.x * uFlip, position.y);
           vec3 bent = position;
           float along = uDir * uFlip;
-          if (uPart > .5) {
+          if (uPart > .5 && uKind < .5) {
             float X = along * position.x, d = uTear - X;
             if (d > 0.) {
               float R = .34, most = 2.0, a = min(d / R, most), extra = max(0., d - most * R);
@@ -178,7 +186,7 @@ function foilPack(print: Print, folds: Texture, glow: Color): Foil {
               objectNormal.x = along * (nx * cos(a) + nz * sin(a) * side);
               objectNormal.z = -nx * sin(a) * side + nz * cos(a);
             }
-          } else {
+          } else if (uKind < 1.5) {
             float near = smoothstep(${(TEAR_Y - 1.5).toFixed(3)}, ${TEAR_Y.toFixed(3)}, position.y);
             float mid = 1. - pow(abs(position.x) / ${(PACK.w / 2).toFixed(3)}, 2.);
             float here = smoothstep(0., .9, uTear - along * position.x);
@@ -193,15 +201,26 @@ function foilPack(print: Print, folds: Texture, glow: Color): Foil {
           `#include <clipping_planes_fragment>
           float teeth = abs(fract(vP.x * 9.) - .5) * .075;
           if (abs(vP.y) > ${(PACK.h / 2 - 0.004).toFixed(3)} - teeth) discard;
-          float line = jag(vP.x), torn = step(uDir * vP.x, uTear), off = vP.y - line;
-          if (uPart > .5 ? off < 0. : (off > 0. && torn > .5)) discard;`,
+          float line = jag(vP.x), torn = uKind > 1.5 ? step(.001, uTear) : step(uDir * vP.x, uTear), off = vP.y - line;
+          float ash = 9.;
+          if (uKind > 2.5) {
+            // Burns up from the bottom edge, unevenly.
+            vec2 q = vP * 2.4;
+            float w = sin(q.x * 1.9 + sin(q.y * 1.7) * 1.6) * .5 + sin(q.x * 4.3 - q.y * 3.1) * .28 + sin(q.x * 11. + q.y * 7.) * .1;
+            ash = (vP.y + 2.) / 4. + w * .16 - (uBurn * 1.6 - .3);
+            if (ash < 0. || uPart > .5) discard;
+            torn = 0.; off = -9.;
+          }
+          if (uKind > .5 && uKind < 1.5 && uPart > .5 && torn > .5) discard;
+          if (uKind < 2.5 && (uPart > .5 ? off < 0. : (off > 0. && torn > .5))) discard;`,
         )
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
           float lip = torn * (1. - smoothstep(.004, .022, abs(off)));
           if (!gl_FrontFacing) diffuseColor.rgb = vec3(.42, .41, .48);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), lip * .85);`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), lip * .85);
+          diffuseColor.rgb *= smoothstep(.0, .22, ash);`,
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -210,7 +229,8 @@ function foilPack(print: Print, folds: Texture, glow: Color): Foil {
           totalEmissiveRadiance += light * uHint * 1.6 * exp(-pow((vP.x - uSweep) * 3.2, 2.)) * exp(-pow(off * 26., 2.));
           float deep = smoothstep(-1.3, 0., off);
           if (!gl_FrontFacing) totalEmissiveRadiance += light * uGlow * deep * 1.7;
-          else totalEmissiveRadiance += light * uGlow * torn * exp(-abs(off) * 14.) * .5;`,
+          else totalEmissiveRadiance += light * uGlow * torn * exp(-abs(off) * 14.) * .5;
+          totalEmissiveRadiance += (vec3(2.6, .55, .06) * exp(-ash * 26.) + vec3(2., 1.6, .9) * exp(-ash * 90.)) * step(.001, uBurn);`,
         )
     }
     m.customProgramCacheKey = () => 'foil'
@@ -509,6 +529,13 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
   scene.add(root)
 
   const inline = o.mode === 'quiet'
+  const kind = KIND[o.mode]
+  let chomp: Mesh | null = null
+  let burn = 0 // Seconds alight.
+  let bite = -1 // Seconds since Chomp set off.
+  let pulled = 0
+  let pullTo = 0
+  let grabY = 0
   let gone = false
   let raf = 0
   let foil: Foil | null = null
@@ -549,10 +576,19 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
       box = plateCase(pack, glow)
       root.add(box.group)
     } else {
-      foil = foilPack(pack, foldNormals(), glow)
+      foil = foilPack(pack, foldNormals(), kind, glow)
       ray = beam(glow)
       foil.mesh.add(ray.mesh)
       root.add(foil.mesh)
+      if (o.mode === 'chomp') {
+        const face = await new TextureLoader().loadAsync('/os/chomp-face.webp')
+        face.magFilter = NearestFilter
+        face.colorSpace = SRGBColorSpace
+        chomp = new Mesh(new PlaneGeometry(1.7, 1.7), new MeshBasicMaterial({ map: face, transparent: true, toneMapped: false }))
+        chomp.renderOrder = 6
+        root.add(chomp)
+        if (gone) return
+      }
     }
     faces.forEach((face, i) => {
       const t = tier(o.hand[i].rarity)
@@ -646,10 +682,53 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
       inside.intensity = glow * 5 * (1 - span(t, 0.05, 0.4))
       foil.mesh.position.set(0, -off * 6.4 + Math.sin(now * 1.1) * 0.03 * idle, 0)
       foil.mesh.rotation.set(-eye.y * 0.16 * (1 - off), eye.x * 0.34 * (1 - off) + Math.sin(now * 0.55) * 0.05 * idle, off * 0.12)
-      const s = open ? t : 0
+      const s = open && kind === 0 ? t : 0
       foil.strip.position.set(foil.u.uDir.value * s * 2.4, s * 1.5 - s * s * 4.6 + off * 6.4, s * 1.6)
       foil.strip.rotation.z = -foil.u.uDir.value * s * 1.7
       big.u.uPower.value = glow * 0.5 + 0.1 * idle
+      if (kind) ray.u.uPower.value = kind === 1 ? glow * 1.15 : 0
+      if (kind) foil.u.uHint.value = 0
+      if (kind === 1) foil.strip.position.set(0, 0, 0)
+      if (kind === 2) {
+        // The two halves of the mark come apart, and the light is between them.
+        const fly = open ? inOut(span(t, 0, 0.75)) : 0
+        const gap = pulled * 0.5 + fly * 6
+        foil.u.uTear.value = pulled > 0.01 || open ? 1 : -9
+        foil.mesh.position.y = Math.sin(now * 1.1) * 0.03 * idle
+        foil.mesh.rotation.z = 0
+        foil.strip.position.set(0, gap, 0)
+        foil.body.position.set(0, -gap, 0)
+        foil.u.uGlow.value = pulled * 1.2
+        inside.position.set(0, 0, 0.4)
+        inside.intensity = pulled * 4 * (1 - span(t, 0, 0.3))
+        big.u.uPower.value = 0.1 * idle + pulled * 0.75 * (1 - span(t, 0.3, 1.2))
+      }
+      if (kind === 3) {
+        const b = open ? 1 : clamp01(burn / 2.1)
+        foil.mesh.visible = b < 1
+        foil.mesh.position.y = Math.sin(now * 1.1) * 0.03 * idle
+        foil.mesh.rotation.z = 0
+        foil.u.uBurn.value = b
+        foil.u.uGlow.value = 0
+        inside.color.set('#ff7a1a')
+        inside.position.set(0, -2 + b * 4, 0.9)
+        inside.intensity = open ? 0 : Math.sin(Math.PI * b) * 5 * (0.8 + 0.2 * Math.sin(now * 23))
+        if (burn > 0) big.u.uColor.value.set('#ff6a14')
+        big.u.uPower.value = burn > 0 ? Math.sin(Math.PI * Math.min(0.75, b)) * 0.8 * (1 - span(t, 0, 1)) : 0.1
+      }
+      if (chomp) {
+        // Hops in from the left, takes three bites, chews, and leaves to the right.
+        const step = clamp01((bite - 0.55) / 1.35) * 3
+        const n = Math.min(2, Math.floor(step))
+        const k = step - n
+        const lunge = bite > 0.55 && step < 3 ? Math.sin(Math.PI * k) : 0
+        const out = span(bite, 1.95, 2.6)
+        const inn = outCubic(span(bite, 0, 0.5))
+        chomp.visible = bite >= 0 && out < 1
+        chomp.position.set(mix(-7, -2.05 + n * 0.82 + smooth(k) * 0.3, inn) + lunge * 0.42 + out * out * 8, TEAR_Y - 0.05 + Math.abs(Math.sin(bite * 11)) * 0.18 * (1 - Math.min(inn, 1 - out)) - lunge * 0.12, 0.7)
+        chomp.rotation.z = -lunge * 0.22
+        chomp.scale.set(1 + lunge * 0.1, 1 - lunge * 0.08 + (bite > 1.9 ? Math.sin(bite * 30) * 0.04 : 0), 1)
+      }
     }
 
     if (box) {
@@ -693,7 +772,7 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
       const mine = going && k >= 0
       const lost = going && k < 0
       const away = lost ? span(after, 0, 0.75) : 0
-      c.group.visible = (o.mode !== 'heat' || open) && away < 1
+      c.group.visible = (o.mode !== 'heat' || open) && (kind !== 3 || burn > 0 || open) && (kind !== 2 || pulled > 0.01 || open) && away < 1
       const turned = inOut(span(t, turn.from, turn.from + turn.length))
       const f = turned * (1 - (lost ? inOut(span(after, 0, 0.6)) : 0))
       const lift = Math.sin(Math.PI * turned) * [0.6, 0.85, 1.2][turn.size]
@@ -776,6 +855,21 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
       if (o.mode === 'heat') {
         heat = clamp01(heat + (holding ? dt / 1.5 : -dt / 0.9))
         if (heat >= 1) opened()
+      } else if (kind === 1) {
+        if (bite >= 0) {
+          bite += dt
+          tear = -EDGE + (Math.floor(clamp01((bite - 0.55) / 1.35) * 3 + 0.5) / 3) * EDGE * 2
+          if (bite > 2.15) opened()
+        }
+      } else if (kind === 2) {
+        if (auto) pullTo = Math.min(1, pullTo + dt * 1.9)
+        else if (grabbed && pullTo > 0.7) auto = true
+        else if (!grabbed) pullTo = Math.max(0, pullTo - dt * 3)
+        pulled += (pullTo - pulled) * Math.min(1, dt * 14)
+        if (auto && pulled > 0.97) opened()
+      } else if (kind === 3) {
+        if (burn > 0) burn += dt
+        if (burn > 2.1) opened()
       } else {
         if (auto) tearTo = Math.min(EDGE, tearTo + dt * EDGE * (inline ? 2.6 : 3.2))
         // Past most of the way it finishes itself: paper does.
@@ -786,6 +880,7 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
     } else if (since >= 0) {
       since += dt
       o.onRun?.(since)
+      if (bite >= 0) bite += dt
       if (stage === 'opening' && since >= time.choose) go('choose')
       if (kept >= 0) {
         kept += dt
@@ -799,6 +894,7 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
   }
   function opened() {
     tear = EDGE
+    pulled = 1
     holding = false
     since = 0
     o.onRun?.(0)
@@ -830,6 +926,12 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
     if (Math.abs(p.x) > PACK.w * 0.75 || Math.abs(p.y) > PACK.h * 0.6) return
     canvas.setPointerCapture(e.pointerId)
     if (o.mode === 'heat') holding = true
+    if (kind === 1 && bite < 0) bite = 0
+    if (kind === 3 && !burn) burn = 0.01
+    if (kind === 2) {
+      grabbed = true
+      grabY = p.y
+    }
     if (o.mode === 'tear' && !auto && foil && ray) {
       // Torn from whichever end is nearer, until it has started.
       if (tearTo <= -EDGE + 0.01) foil.u.uDir.value = ray.u.uDir.value = p.x > 0 ? -1 : 1
@@ -839,7 +941,8 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
   }
   function move(e: PointerEvent) {
     const p = point(e)
-    if (grabbed && foil) tearTo = Math.max(tearTo, Math.min(EDGE, foil.u.uDir.value * p.x))
+    if (grabbed && kind === 2) pullTo = Math.max(pullTo, Math.min(1, Math.abs(p.y - grabY) / 1.3))
+    else if (grabbed && foil) tearTo = Math.max(tearTo, Math.min(EDGE, foil.u.uDir.value * p.x))
     if (since >= 0) find()
   }
   function look(i: number) {
@@ -886,6 +989,8 @@ export function createPack(canvas: HTMLCanvasElement, o: { mode: Mode; hand: Rew
       if (stage !== 'ready' || since >= 0) return
       if (o.reduce) return skip()
       if (o.mode === 'heat') holding = true
+      else if (kind === 1) bite = Math.max(0, bite)
+      else if (kind === 3) burn = Math.max(0.01, burn)
       else auto = true
     },
     hold: (on) => {

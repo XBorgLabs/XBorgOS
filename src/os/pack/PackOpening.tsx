@@ -11,6 +11,9 @@ import './pack.css'
 const HOW: Record<Mode, string> = {
   tear: 'Drag across the top to tear it open.',
   heat: 'Press and hold until it splits.',
+  chomp: 'Chomp is hungry. Press the pack.',
+  pull: 'Drag the two halves of the X apart.',
+  burn: 'Prometheus packs do not tear. Press it to light it.',
   quiet: 'You held and pledged all season, so it is yours.',
 }
 
