@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/
 import { useEffect, useState } from 'react'
 import type { ProductId } from '../screens'
 import { OS_NOTIFICATIONS, osProduct, type OsNotification } from './data'
+import { track } from './vault/quests'
 
 const FIRST_DELAY = 700
 const STAGGER = 900
@@ -54,7 +55,10 @@ function Notification({
 
   function onDragEnd(_: unknown, info: PanInfo) {
     setDragging(false)
-    if (info.offset.x < -SWIPE_DISTANCE || info.velocity.x < -SWIPE_VELOCITY) onDismiss()
+    if (info.offset.x < -SWIPE_DISTANCE || info.velocity.x < -SWIPE_VELOCITY) {
+      track('swipe')
+      onDismiss()
+    }
   }
 
   return (

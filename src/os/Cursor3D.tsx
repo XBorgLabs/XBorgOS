@@ -8,6 +8,7 @@ import {
   MeshPhysicalMaterial,
   PerspectiveCamera,
   PMREMGenerator,
+  Quaternion,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -23,6 +24,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 // and steps aside for touch screens, reduced motion and browsers without WebGL.
 
 const SIZE = 80 // CSS px of the square canvas (the arrow itself is about 60px)
+// The model points at 9 o'clock. A pointer points up and to the left, so it is
+// turned to 10:30 or so: degrees from pointing right, counter clockwise on screen.
+const POINTS_AT = 130
+// Where the tip sits in the canvas once turned, leaving room for the body.
+const TIP = { x: SIZE * 0.27, y: SIZE * 0.2 }
 const INTERACTIVE = 'a, button, input, textarea, select, label, [role="button"], [role="option"], [data-cursor="hover"]'
 const TEXT = 'input[type="text"], input:not([type]), textarea'
 
@@ -39,10 +45,15 @@ function canUse3dCursor() {
   }
 }
 
-export default function Cursor3D() {
+// Red hot for a Prometheus holder.
+const heat = (ember: boolean) => (ember ? new Color().setRGB(0.95, 0.12, 0.008, LinearSRGBColorSpace) : new Color().setRGB(0.03, 0.05, 0.871, LinearSRGBColorSpace))
+
+export default function Cursor3D({ ember }: { ember?: boolean }) {
   const [enabled] = useState(canUse3dCursor)
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const materialRef = useRef<MeshPhysicalMaterial | null>(null)
+  const emberRef = useRef(Boolean(ember))
 
   useEffect(() => {
     if (!enabled) return
@@ -71,9 +82,9 @@ export default function Cursor3D() {
     const hotspot = { x: SIZE * 0.14, y: SIZE * 0.45 }
     let disposed = false
 
-    const material = new MeshPhysicalMaterial({
+    const material = (materialRef.current = new MeshPhysicalMaterial({
       // Base colour of the Blender "Caustics Glass" shader (linear values).
-      color: new Color().setRGB(0.03, 0.05, 0.871, LinearSRGBColorSpace),
+      color: heat(emberRef.current),
       metalness: 0,
       roughness: 0.05,
       ior: 1.45,
@@ -83,7 +94,7 @@ export default function Cursor3D() {
       iridescenceIOR: 1.3,
       specularIntensity: 1,
       envMapIntensity: 0.85,
-    })
+    }))
 
     new GLTFLoader().load('/os/cursor.glb', (gltf) => {
       if (disposed) return
@@ -129,6 +140,54 @@ export default function Cursor3D() {
       group.attach(mesh)
       group.updateMatrixWorld(true)
       pivot = group
+
+      // Turn it flat, around the normal of its own face (its thinnest side), so
+      // it is still seen from the same height with its edge along the bottom.
+      mesh.geometry.computeBoundingBox()
+      const box = mesh.geometry.boundingBox!
+      const size = box.getSize(new Vector3())
+      const thin = Math.min(size.x, size.y, size.z)
+      const normal = new Vector3(Number(size.x === thin), Number(size.x !== thin && size.y === thin), Number(size.x !== thin && size.y !== thin))
+      normal.transformDirection(mesh.matrixWorld)
+      const body = box.getCenter(new Vector3()).applyMatrix4(mesh.matrixWorld).sub(tip)
+      const onScreen = (p: Vector3) => {
+        const q = p.clone().project(camera)
+        return { x: ((q.x + 1) / 2) * SIZE, y: ((1 - q.y) / 2) * SIZE }
+      }
+      const at = onScreen(tip)
+      const turn = new Quaternion()
+      let off = Infinity
+      for (let deg = 0; deg < 360; deg++) {
+        const q = new Quaternion().setFromAxisAngle(normal, (deg * Math.PI) / 180)
+        const c = onScreen(body.clone().applyQuaternion(q).add(tip))
+        const points = (Math.atan2(c.y - at.y, at.x - c.x) * 180) / Math.PI
+        const miss = Math.abs(((points - POINTS_AT + 540) % 360) - 180)
+        if (miss < off) {
+          off = miss
+          turn.copy(q)
+        }
+      }
+      mesh.position.applyQuaternion(turn)
+      mesh.quaternion.premultiply(turn)
+      group.updateMatrixWorld(true)
+
+      // The tip is rounded: the pointer is its outermost point, up and left.
+      const ux = Math.cos((POINTS_AT * Math.PI) / 180)
+      const uy = -Math.sin((POINTS_AT * Math.PI) / 180)
+      let far = -Infinity
+      for (let i = 0; i < attr.count; i++) {
+        const p = onScreen(v.fromBufferAttribute(attr, i).applyMatrix4(mesh.matrixWorld))
+        const reach = p.x * ux + p.y * uy
+        if (reach > far) {
+          far = reach
+          hotspot.x = p.x
+          hotspot.y = p.y
+        }
+      }
+      // Slide the picture, not the model, so the perspective stays the same.
+      camera.setViewOffset(SIZE, SIZE, hotspot.x - TIP.x, hotspot.y - TIP.y, SIZE, SIZE)
+      hotspot.x = TIP.x
+      hotspot.y = TIP.y
     })
 
     const baseRotation = { x: 0, y: 0, z: 0 }
@@ -235,11 +294,11 @@ export default function Cursor3D() {
       wrap.style.filter = `drop-shadow(0px ${lift.toFixed(1)}px 9px rgba(0, 0, 0, 0.25))`
 
       if (pivot) {
-        const tiltY = Math.max(-0.5, Math.min(0.5, vel.x / 2400))
-        const tiltX = Math.max(-0.5, Math.min(0.5, vel.y / 2400))
+        const tiltY = Math.max(-0.2, Math.min(0.2, vel.x / 6000))
+        const tiltX = Math.max(-0.2, Math.min(0.2, vel.y / 6000))
         pivot.rotation.set(
-          baseRotation.x + tiltX + Math.sin(t * 1.3) * 0.04,
-          baseRotation.y + tiltY + Math.cos(t * 1.1) * 0.05,
+          baseRotation.x + tiltX + Math.sin(t * 1.3) * 0.025,
+          baseRotation.y + tiltY + Math.cos(t * 1.1) * 0.03,
           baseRotation.z,
         )
       }
@@ -265,6 +324,12 @@ export default function Cursor3D() {
       renderer.dispose()
     }
   }, [enabled])
+
+  // Recoloured in place, so the cursor never blinks out as the fire comes and goes.
+  useEffect(() => {
+    emberRef.current = Boolean(ember)
+    materialRef.current?.color.copy(heat(Boolean(ember)))
+  }, [ember])
 
   if (!enabled) return null
   return (

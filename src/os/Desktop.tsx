@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  Fragment,
   Suspense,
   lazy,
   useCallback,
@@ -15,7 +16,6 @@ import type { DockAppId } from '../components/Dock'
 import { isStakeScreen, type NavigationSource, type ProductId, type ScreenId } from '../screens'
 import type { WalletState } from '../wallet'
 import Boot from './Boot'
-import { beep } from './chatSound'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import {
   AboutOsContent,
@@ -26,7 +26,6 @@ import {
   ProductContent,
   ReadmeContent,
   SecretContent,
-  StakeContent,
 } from './Contents'
 import { useKonami } from './konami'
 import LiveWallpaper from './LiveWallpaper'
@@ -36,43 +35,87 @@ import { APP_INFO, OS_WALLPAPERS, STAKE_PAGE, XBG_CHART_URL, XBG_CONTRACTS, osPr
 import MessagesApp from './MessagesApp'
 import MenuBar from './MenuBar'
 import WallpaperWave from './WallpaperWave'
-import DesktopIcon, { type DesktopItemKind } from './DesktopIcon'
+import ClickCombo from './ClickCombo'
+import PackSeason, { SEASON_DAYS } from './pack/PackSeason'
+import DesktopIcon, { PACK_ICONS, isPack, type DesktopItemKind, type PackKind } from './DesktopIcon'
 import MissionControl from './MissionControl'
 import Notifications from './Notifications'
 import OsDock from './OsDock'
 import OsWindow, { type OsWindowOrigin } from './OsWindow'
 import XbgWidget from './XbgWidget'
+import ChompRun from './ChompRun'
+import ChompIcon, { ChompFace } from './chomp/ChompIcon'
+import { clearBack, startAccount, useAccount } from './fanbase/account'
+import Forge from './vault/Forge'
+import { LIVE_SEASON } from './vault/perks'
+import StakeContent from './stake/StakeContent'
+import { STAKE_TABS, type StakeTab } from './stake/StakeTabs'
+import Tabs from './Tabs'
+import { useApexWatch } from './apex/apex'
+import { useFire } from './apex/lit'
+import Fire from './apex/Fire'
+import Ignition from './apex/Ignition'
+import SeasonContent from './vault/SeasonContent'
+import Notch from './vault/Notch'
+import QuestsContent from './vault/QuestsContent'
+import VaultContent, { VaultTabs, type VaultTab } from './vault/VaultContent'
+import UnlocksContent from './vault/UnlocksContent'
+import VaultIcon from './vault/VaultIcon'
+import { finish, resetHolder, useHolderState, wear, worn, type StampId } from './vault/holder'
+import { resetQuests, track, type ChapterId, type QuestGo } from './vault/quests'
+import type { Look, Track } from './vault/ladder'
 import './os.css'
+import './vault/vault.css'
+import './vault/quests.css'
 
 const Cursor3D = lazy(() => import('./Cursor3D'))
 
-type AppWin = 'stake' | 'earn' | 'prefs' | 'chat' | 'about'
+type AppWin = 'stake' | 'earn' | 'prefs' | 'chat' | 'about' | 'vault'
 type InfoWin = `info-${string}`
 type WinId = ProductId | DesktopItemKind | AppWin | InfoWin
 type OpenWin = { id: WinId; origin: OsWindowOrigin; cascade: number }
 
 const PRODUCT_IDS: ProductId[] = ['propr', 'fanbase', 'trigr']
 const isProduct = (id: string): id is ProductId => (PRODUCT_IDS as string[]).includes(id)
-const isDesktopItem = (id: string): id is DesktopItemKind => id === 'readme' || id === 'docs' || id === 'changelog' || id === 'secret'
+const isDesktopItem = (id: string): id is DesktopItemKind =>
+  id === 'readme' || id === 'docs' || id === 'changelog' || id === 'secret' || id === 'chomp' || isPack(id)
 const isInfo = (id: string): id is InfoWin => id.startsWith('info-')
+
+// The left column stays clear of the dock, which reaches over it on small
+// laptops: it moves up as the screen gets shorter, but not into the notifications.
+const CLIENTS_TOP = 'max(380px, min(558px, 100% - 266px))'
+
+// Two ways to open a season pack, side by side so the team can pick one. The
+// rewards inside are samples. Turn off before launch.
+const PACK_TRIAL = true
+const PackOpening = lazy(() => import('./pack/PackOpening'))
 
 const ICONS: {
   kind: DesktopItemKind
   label: string
   position: CSSProperties
 }[] = [
-  { kind: 'docs', label: 'Clients', position: { left: 82, top: 558 } },
+  { kind: 'docs', label: 'Clients', position: { left: 82, top: CLIENTS_TOP } },
+  // Above Clients, in the column the Messages window leaves free.
+  { kind: 'chomp', label: 'do_not_delete', position: { left: 82, top: `${CLIENTS_TOP} - 154px` } },
   {
     kind: 'readme',
     label: 'about_us.txt',
-    position: { right: 81, bottom: 143 },
+    // Lower on short screens, which keeps it clear of the packs.
+    position: { right: 81, bottom: PACK_TRIAL ? 'clamp(84px, 100% - 667px, 143px)' : 143 },
   },
+  ...(PACK_TRIAL
+    ? [
+        { kind: 'pack-tear' as const, label: 'tear_me.pack', position: { right: 174, top: 346 } },
+        { kind: 'pack-heat' as const, label: 'hold_me.pack', position: { right: 34, top: 346 } },
+      ]
+    : []),
 ]
 // Shown with "Show Hidden Files" in the desktop's right click menu.
 const SECRET_ICON = {
   kind: 'secret' as const,
   label: '.secret',
-  position: { right: 81, bottom: 282 } as CSSProperties,
+  position: (PACK_TRIAL ? { right: 240, bottom: 143 } : { right: 81, bottom: 282 }) as CSSProperties,
 }
 
 // Deep links: ?open=propr opens that window. Copy Link writes these.
@@ -86,6 +129,14 @@ const OPEN_PARAM: Record<string, WinId> = {
   clients: 'docs',
   preferences: 'prefs',
   secret: 'secret',
+  vault: 'vault',
+  chomp: 'chomp',
+  ...(PACK_TRIAL ? { 'pack-tear': 'pack-tear' as const, 'pack-heat': 'pack-heat' as const } : {}),
+  // Quests, Season 20 and drops live in the Vault; these land on their tab.
+  quests: 'vault',
+  unlocks: 'vault',
+  season: 'vault',
+  drop: 'vault',
 }
 const paramFor = (id: string) => Object.keys(OPEN_PARAM).find((k) => OPEN_PARAM[k] === id) ?? id
 
@@ -98,6 +149,10 @@ const NAMES: Record<string, string> = {
   readme: 'about_us.txt',
   docs: 'Clients',
   secret: '.secret',
+  vault: 'Vault',
+  chomp: 'do_not_delete',
+  'pack-tear': 'tear_me.pack',
+  'pack-heat': 'hold_me.pack',
 }
 
 async function copyText(text: string) {
@@ -117,11 +172,31 @@ async function copyText(text: string) {
   }
 }
 
-const WINDOW_META: Record<DesktopItemKind, { title: string; width: number; top?: number }> = {
+// Chomp Run is hidden. Its folder looks empty and asks not to be deleted, so the
+// way in is to try: he puts up with it twice. Found once, it opens like the rest.
+const FOUND = 'xborg-os-chomp-found'
+function chompFound() {
+  try {
+    return window.localStorage.getItem(FOUND) === '1' || Number(window.localStorage.getItem('xborg-os-chomp')) > 0
+  } catch {
+    return false
+  }
+}
+// What the other files say to the Bin.
+const KEEPS: Partial<Record<DesktopItemKind, string>> = {
+  readme: 'We would rather keep this one',
+  docs: 'The clients would notice',
+  secret: 'Nice try',
+  'pack-tear': 'Open it first',
+  'pack-heat': 'Open it first',
+}
+
+const WINDOW_META: Record<Exclude<DesktopItemKind, PackKind>, { title: string; width: number; top?: number }> = {
   readme: { title: 'about_us.txt', width: 760, top: 150 },
   docs: { title: 'Clients', width: 760, top: 120 },
   changelog: { title: 'Changelog', width: 560 },
   secret: { title: '.secret', width: 420, top: 260 },
+  chomp: { title: 'Chomp Run', width: 752, top: 170 },
 }
 
 // Where a window grows from: its dock tile, or its desktop icon.
@@ -148,6 +223,22 @@ function originOf(id: WinId): OsWindowOrigin {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
 }
 
+// Whether this person has said "skip for now" to making a card.
+const SKIPPED = 'xborg-os-card-skipped'
+function skippedCard(userId: string, now?: boolean): boolean {
+  try {
+    if (now) window.localStorage.setItem(SKIPPED, userId)
+    if (now === false) window.localStorage.removeItem(SKIPPED)
+    return window.localStorage.getItem(SKIPPED) === userId
+  } catch {
+    return false
+  }
+}
+
+// MOCK, not built: the pack opening, on the dev server with ?pack=tear, heat or quiet.
+const PackMock = import.meta.env.DEV && new URLSearchParams(window.location.search).has('pack') ? lazy(() => import('./pack/PackMock')) : null
+const PackInline = PackMock ? lazy(() => import('./pack/PackInline')) : Fragment
+
 export default function Desktop({
   screen,
   wallet,
@@ -164,6 +255,11 @@ export default function Desktop({
   const [windows, setWindows] = useState<OpenWin[]>([{ id: 'chat', origin: null, cascade: 0 }])
   const [mission, setMission] = useState(false)
   const [selected, setSelected] = useState<DesktopItemKind | null>(null)
+  const [pack, setPack] = useState<PackKind | null>(null)
+  const [found, setFound] = useState(chompFound)
+  const pokes = useRef(0)
+  // The packs start ready to open. The explainer between them moves the season.
+  const [packDay, setPackDay] = useState(SEASON_DAYS)
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({})
   const [wallpaper, setWallpaper] = useState(savedWallpaper)
   const stakeOpen = isStakeScreen(screen)
@@ -180,6 +276,87 @@ export default function Desktop({
   const [notifKey, setNotifKey] = useState(0)
   const [crt, setCrt] = useState(false)
   const closeMenu = useCallback(() => setMenu(null), [])
+  // The holder layer: the forge overlay, and what the Vault should do when it
+  // next opens (the card dropping in, or turning over for a new stamp).
+  const holder = useHolderState()
+  const [forge, setForge] = useState<{ replay: boolean } | null>(null)
+  const [vaultFx, setVaultFx] = useState<{ n: number; arrive: boolean; back: boolean; pressed: StampId | null }>({
+    n: 0,
+    arrive: false,
+    back: false,
+    pressed: null,
+  })
+  useEffect(() => {
+    if (!vaultFx.arrive && !vaultFx.pressed) return
+    const t = window.setTimeout(() => setVaultFx((fx) => ({ ...fx, arrive: false, pressed: null })), 1800)
+    return () => window.clearTimeout(t)
+  }, [vaultFx])
+
+  // The Vault holds the quests and the card, one tab each. It opens on the
+  // quests unless the card has something to show.
+  const [vaultTab, setVaultTab] = useState<VaultTab>('quests')
+  const [stakeTab, setStakeTab] = useState<StakeTab>('pledge')
+  function openVault(fx: { arrive?: boolean; back?: boolean; pressed?: StampId | null; tab?: VaultTab } = {}) {
+    const forCard = Boolean(fx.arrive || fx.back || fx.pressed)
+    if (forCard) setVaultFx((cur) => ({ n: cur.n + 1, arrive: Boolean(fx.arrive), back: Boolean(fx.back), pressed: fx.pressed ?? null }))
+    setVaultTab(fx.tab ?? (forCard ? 'card' : 'quests'))
+    openWindow('vault')
+  }
+
+  // The Unlocks tab: a look goes to the card, a track to where it is earned. One
+  // they own is put on; one they do not is tried on.
+  function showLook(id: Look) {
+    wear(id)
+    setTryOn(id)
+    setVaultFx((cur) => ({ ...cur, n: cur.n + 1, arrive: false, back: false, pressed: null }))
+    setVaultTab('card')
+  }
+  // Linking a wallet happens in the season's list. Only someone signed out needs
+  // the bigger flow, which signs them in first.
+  const [linking, setLinking] = useState(0)
+  function goLink() {
+    if (!account.me) return setForge({ replay: false })
+    setLinking((n) => n + 1)
+    openVault({ tab: 'season' })
+  }
+  function trackGo(go: Track['go'] | 'community') {
+    if (go === 'chomp') found ? openWindow('chomp') : say('Chomp is hiding. One file really wants to be left alone.')
+    else if (go === 'season') setVaultTab('season')
+    else if (go === 'wallet') holder.card?.holder ? setVaultTab('card') : goLink()
+    else {
+      setQuestStart(go)
+      setQuestN((k) => k + 1)
+      setVaultTab('quests')
+    }
+  }
+
+  // Where a quest row takes you: the window, the forge, or the dock's search.
+  function questGo(go: QuestGo) {
+    if (go === 'vault') openVault({ tab: 'card' })
+    else if (go === 'season') openVault({ tab: 'season' })
+    else if (go === 'wallet') goLink()
+    else if (go === 'forge') setForge({ replay: Boolean(holder.card) })
+    else if (go === 'mission') setMission(true)
+    else if (go === 'ask') {
+      // After this click settles, so the search does not close on it.
+      window.setTimeout(() => document.querySelector<HTMLInputElement>('.os-search-field input')?.focus(), 0)
+    } else openWindow(go)
+  }
+
+  // Each Vault tab counts as opening it, for the quests that ask for one.
+  const vaultOpen = windows.some((w) => w.id === 'vault')
+  useEffect(() => {
+    if (vaultOpen) track(`open:${vaultTab}`)
+    // Asked once: coming back to the season later asks nothing.
+    if (!vaultOpen || vaultTab !== 'season') setLinking(0)
+  }, [vaultOpen, vaultTab])
+
+  useEffect(() => {
+    if (showHidden) track('hidden')
+  }, [showHidden])
+  useEffect(() => {
+    if (mission) track('mission')
+  }, [mission])
 
   function say(text: string) {
     setToast((t) => ({ text, n: (t?.n ?? 0) + 1 }))
@@ -192,14 +369,15 @@ export default function Desktop({
 
   // Konami code: the whole OS turns into a green phosphor CRT, and back.
   useKonami(() => {
+    track('konami')
     setCrt((on) => {
-      beep(on ? 'off' : 'on')
       say(on ? 'CRT mode off' : 'CRT mode on')
       return !on
     })
   })
 
   function chooseWallpaper(w: OsWallpaper) {
+    if (w.id !== wallpaper) track('wallpaper')
     setWallpaper(w.id)
     try {
       window.localStorage.setItem(WALLPAPER_KEY, w.id)
@@ -210,6 +388,13 @@ export default function Desktop({
 
   function openWindow(id: WinId) {
     setMission(false)
+    track(`open:${id}`)
+    // A pack takes the whole screen instead of a window.
+    if (isPack(id)) {
+      if (packDay < SEASON_DAYS) say('Locked until the season ends')
+      else setPack(id)
+      return
+    }
     setWindows((list) => {
       const existing = list.find((w) => w.id === id)
       const rest = list.filter((w) => w.id !== id)
@@ -223,11 +408,17 @@ export default function Desktop({
   }
 
   function focusWindow(id: WinId) {
-    setWindows((list) => (list[list.length - 1]?.id === id ? list : [...list.filter((w) => w.id !== id), list.find((w) => w.id === id)!]))
+    setWindows((list) => {
+      const win = list.find((w) => w.id === id)
+      // A window still animating out can take a click after it has left the list.
+      if (!win || list[list.length - 1] === win) return list
+      return [...list.filter((w) => w !== win), win]
+    })
   }
 
-  // Stake is the live xborg.com/earn page in a window.
+  // The live season, on the pledge.
   function openStake() {
+    setStakeTab('pledge')
     openWindow('stake')
   }
 
@@ -247,15 +438,80 @@ export default function Desktop({
     toggleWindow(id, () => openApp(id))
   }
 
+  // The FanBase account: finishes a sign in on the way back from the provider,
+  // then reopens what the visitor left.
+  const account = useAccount()
+  // Prometheus holders: the moment, then a desktop on fire.
+  const apexOn = useFire()
+  const apex = useApexWatch(booted && !forge)
+  const [questStart, setQuestStart] = useState<ChapterId | 'community'>('today')
+  // A look picked in Unlocks, shown on the card until the card is next opened.
+  const [tryOn, setTryOn] = useState<Look | null>(null)
+  const [questN, setQuestN] = useState(0)
+  function openCommunity() {
+    setQuestStart('community')
+    setQuestN((n) => n + 1)
+    openVault({ tab: 'quests' })
+  }
+  useEffect(() => void startAccount(), [])
+  useEffect(() => {
+    if (!booted || !account.back || account.status === 'loading') return
+    // Someone whose card is already here goes straight to it.
+    if (account.back !== 'quests') {
+      if (!account.me) {
+        if (account.back === 'forge') setForge({ replay: false })
+      } else if (holder.card) openVault({ tab: 'card' })
+      else setForge({ replay: false })
+    } else {
+      setQuestStart('community')
+      setVaultTab('quests')
+      openWindow('vault')
+    }
+    clearBack()
+  }, [booted, account.back, account.status])
+
+  // Signing in for the first time goes straight on to making a card. Skipped, it
+  // does not ask again. Never when the account could not say whether there is
+  // one already, so a saved card is not made over.
+  const newcomer = account.status === 'in' && account.cardRead && !holder.card ? (account.me?.userId ?? '') : ''
+  useEffect(() => {
+    if (!booted || !newcomer || skippedCard(newcomer)) return
+    const t = window.setTimeout(() => setForge((f) => f ?? { replay: false }), 500)
+    return () => window.clearTimeout(t)
+  }, [booted, newcomer])
+
   // ?open=propr (from Copy Link) opens that window once the desktop is up.
   useEffect(() => {
     if (!booted) return
     const want = new URLSearchParams(window.location.search).get('open')
     const id = want ? OPEN_PARAM[want.toLowerCase()] : undefined
+    if (new URLSearchParams(window.location.search).get('forge') === '1') setForge({ replay: false })
     if (!id) return
     if (id === 'secret') setShowHidden(true)
+    const tab = ({ quests: 'quests', unlocks: 'unlocks', season: 'season', drop: 'unlocks' } as Record<string, VaultTab>)[want?.toLowerCase() ?? '']
+    if (tab) setVaultTab(tab)
     openWindow(id)
   }, [booted])
+
+  // Shift+R resets the holder demo (the card, finishes, stamps and skipped days).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'r') return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      skippedCard('', false)
+      resetHolder()
+      resetQuests()
+      setForge(null)
+      // Chomp goes back to sleep, so he can be found again.
+      window.localStorage.removeItem(FOUND)
+      pokes.current = 0
+      setFound(false)
+      say('Holder demo reset')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Review links such as #propr open that window on the desktop.
   useEffect(() => {
@@ -294,8 +550,38 @@ export default function Desktop({
 
   // ---------- Right click menus ----------
 
+  const folder = () => document.querySelector<HTMLElement>('[data-desktop-item="chomp"]')
+  function shakeFolder(far: number) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    folder()?.firstElementChild?.animate(
+      [0, -1, 1, -0.7, 0.6, -0.3, 0].map((k) => ({ transform: `translateX(${k * far}px) rotate(${k * far * 0.4}deg)` })),
+      { duration: 420, easing: 'ease-out' },
+    )
+  }
+  function toBin(id: string) {
+    if (id !== 'chomp') return say(KEEPS[id as DesktopItemKind] ?? 'That one stays')
+    if (found) return say('He lives here now')
+    pokes.current += 1
+    shakeFolder(pokes.current * 5)
+    if (pokes.current === 1) return say('It says do not delete')
+    folder()?.dispatchEvent(new Event('chomp-peek'))
+    if (pokes.current === 2) return say('Something in there moved')
+    say('You woke him up')
+    setFound(true)
+    try {
+      window.localStorage.setItem(FOUND, '1')
+    } catch {
+      // Not remembered: he can be found again.
+    }
+    window.setTimeout(() => openWindow('chomp'), 1300)
+  }
+
   function openTarget(id: string) {
     if (id === 'stake') openStake()
+    else if (id === 'chomp' && !found) {
+      shakeFolder(3)
+      say('This folder is empty. Please do not delete it.')
+    }
     else openWindow(id as WinId)
   }
 
@@ -320,7 +606,9 @@ export default function Desktop({
         onSelect: () => openWindow(`info-${id}`),
       },
       { type: 'separator' },
-      { label: 'Copy Link', shortcut: '⌘C', onSelect: () => copyLink(id) },
+      // A link would give the hiding place away.
+      ...(id === 'chomp' && !found ? [] : [{ label: 'Copy Link', shortcut: '⌘C', onSelect: () => copyLink(id) }]),
+      ...(isDesktopItem(id) ? [{ label: 'Move to Bin', shortcut: '⌫', onSelect: () => toBin(id) }] : []),
     ]
   }
 
@@ -393,7 +681,8 @@ export default function Desktop({
       return itemMenu(id)
     }
     if (target.closest('.os-widget')) return widgetMenu()
-    if (target.closest('.os-win, .os-menubar, .os-dock, .os-notifs, .os-mc, .os-boot')) return null
+    if (target.closest('.os-win, .os-menubar, .os-dock, .os-notifs, .os-mc, .os-boot, .vforge')) return null
+    track('context')
     return desktopMenu()
   }
 
@@ -502,10 +791,12 @@ export default function Desktop({
               <img src="/os/stake-icon.svg" alt="" width={14} height={15} />
             </span>
           }
-          width={1180}
-          height={820}
-          className="os-win-app os-win-stake"
+          width={860}
+          height={660}
+          className="os-win-app os-win-stake is-native"
           accessory={
+            <>
+            <Tabs name="Stake" tabs={STAKE_TABS} tab={stakeTab} onTab={setStakeTab} />
             <a
               className="os-win-btn os-win-open-out"
               href={STAKE_PAGE}
@@ -529,9 +820,12 @@ export default function Desktop({
                 <path d="M9 8h7v7" />
               </svg>
             </a>
+            </>
           }
         >
-          <StakeContent />
+          <div className="vt-panel st-panel" role="tabpanel" id="stake-panel" aria-labelledby={`stake-tab-${stakeTab}`}>
+            <StakeContent tab={stakeTab} onTab={setStakeTab} onQuests={openCommunity} />
+          </div>
         </OsWindow>
       )
     }
@@ -558,6 +852,58 @@ export default function Desktop({
         </OsWindow>
       )
     }
+    if (w.id === 'vault') {
+      return (
+        <OsWindow
+          key={w.id}
+          {...common}
+          title="Vault"
+          icon={
+            <span className="os-win-tile os-vault-tile">
+              <VaultIcon size={19} />
+            </span>
+          }
+          width={860}
+          height={660}
+          className={`os-win-app os-win-vault is-${vaultTab}`}
+          accessory={
+            <>
+              <VaultTabs
+                tab={vaultTab}
+                onTab={(t) => {
+                  setTryOn(null)
+                  setQuestStart('today')
+                  setVaultTab(t)
+                }}
+              />
+              <span className="os-demo-badge">Draft numbers</span>
+            </>
+          }
+        >
+          <div className="vt-panel" role="tabpanel" id="vault-panel" aria-labelledby={`vault-tab-${vaultTab}`}>
+            {vaultTab === 'card' ? (
+              <VaultContent
+                key={vaultFx.n}
+                arrive={vaultFx.arrive}
+                showBack={vaultFx.back}
+                pressed={vaultFx.pressed}
+                onForge={() => setForge({ replay: Boolean(holder.card) })}
+                onUnlocks={() => setVaultTab('unlocks')}
+                tryOn={tryOn}
+              />
+            ) : vaultTab === 'unlocks' ? (
+              <UnlocksContent onTry={showLook} onGo={trackGo} />
+            ) : vaultTab === 'season' ? (
+              <PackInline>
+                <SeasonContent key={linking} linking={linking > 0} onStake={openStake} onSignIn={() => setForge({ replay: false })} onQuests={() => trackGo('community')} />
+              </PackInline>
+            ) : (
+              <QuestsContent key={`${questStart}${questN}`} start={questStart} onGo={questGo} />
+            )}
+          </div>
+        </OsWindow>
+      )
+    }
     if (w.id === 'about') {
       return (
         <OsWindow
@@ -576,18 +922,20 @@ export default function Desktop({
     }
     if (isInfo(w.id)) {
       const target = w.id.slice(5)
-      const info = APP_INFO[target]
+      const hiding = target === 'chomp' && !found
+      const info = hiding ? { kind: 'Folder', rows: [{ label: 'Contents', value: 'Empty' }, { label: 'Note', value: 'Do not delete' }] } : APP_INFO[target]
+      const icon = (size: number) => (hiding ? <img src="/os/folder-front.svg" alt="" width={size} height={size} /> : iconFor(target, size))
       return (
         <OsWindow
           key={w.id}
           {...common}
           title={`${NAMES[target] ?? target} Info`}
-          icon={iconFor(target, 32)}
+          icon={icon(32)}
           width={440}
           top={160}
           className="os-win-app os-win-info"
         >
-          <InfoContent icon={iconFor(target, 48)} name={NAMES[target] ?? target} kind={info?.kind ?? ''} rows={info?.rows ?? []} />
+          <InfoContent icon={icon(48)} name={NAMES[target] ?? target} kind={info?.kind ?? ''} rows={info?.rows ?? []} />
         </OsWindow>
       )
     }
@@ -609,8 +957,23 @@ export default function Desktop({
         </OsWindow>
       )
     }
-    if (w.id === 'earn') return null
+    if (w.id === 'earn' || isPack(w.id)) return null
     const meta = WINDOW_META[w.id]
+    if (w.id === 'chomp') {
+      return (
+        <OsWindow
+          key={w.id}
+          {...common}
+          title={meta.title}
+          icon={<ChompFace size={30} className="os-win-chomp-icon" />}
+          width={meta.width}
+          top={meta.top}
+          className="os-win-app os-win-chomp"
+        >
+          <ChompRun active={common.front} />
+        </OsWindow>
+      )
+    }
     return (
       <OsWindow
         key={w.id}
@@ -648,7 +1011,6 @@ export default function Desktop({
       onPointerDown={(e) => {
         // A click anywhere but on a desktop icon clears the selection.
         if (!(e.target as Element).closest('.os-icon')) setSelected(null)
-        if (crt) beep('click')
         onTouchDown(e)
       }}
       onPointerMove={onTouchMove}
@@ -687,6 +1049,22 @@ export default function Desktop({
           {live ? <LiveWallpaper /> : <WallpaperWave src={paper.src} small={paper.small} opacity={paper.opacity} />}
         </motion.div>
       </AnimatePresence>
+      {apexOn ? (
+        <div className="apex-wall">
+          <Fire height={0.3} calm />
+        </div>
+      ) : null}
+      {apex.due ? <Ignition onDone={apex.done} /> : null}
+      <div
+        className={`os-tint-wash${holder.card ? ' is-on' : ''}`}
+        aria-hidden="true"
+        style={{ '--tint': finish(worn(holder)).lit } as CSSProperties}
+      />
+      <div
+        className={`os-tint${holder.card ? ' is-on' : ''}`}
+        aria-hidden="true"
+        style={{ '--tint': finish(worn(holder)).lit } as CSSProperties}
+      />
       <h1 className="sr-only">XBorg</h1>
 
       {booted ? (
@@ -697,6 +1075,9 @@ export default function Desktop({
             onClients={() => openWindow('docs')}
             onMessages={() => openWindow('chat')}
             onPreferences={() => openWindow('prefs')}
+            onVault={() => openVault()}
+            quiet={Boolean(forge)}
+            notch={<Notch paused={Boolean(forge)} onGo={questGo} onQuests={() => openVault({ tab: 'quests' })} onCommunity={openCommunity} />}
           />
 
           <Notifications key={notifKey} onOpen={(id) => openWindow(id)} />
@@ -707,9 +1088,9 @@ export default function Desktop({
             const p = icon.position
             const position: CSSProperties = {
               left: p.left !== undefined ? `calc(${p.left}px + ${m.x}px)` : undefined,
-              top: p.top !== undefined ? `calc(${p.top}px + ${m.y}px)` : undefined,
+              top: p.top !== undefined ? `calc(${typeof p.top === 'number' ? `${p.top}px` : p.top} + ${m.y}px)` : undefined,
               right: p.right !== undefined ? `calc(${p.right}px - ${m.x}px)` : undefined,
-              bottom: p.bottom !== undefined ? `calc(${p.bottom}px - ${m.y}px)` : undefined,
+              bottom: p.bottom !== undefined ? `calc(${typeof p.bottom === 'number' ? `${p.bottom}px` : p.bottom} - ${m.y}px)` : undefined,
             }
             return (
               <DesktopIcon
@@ -718,9 +1099,12 @@ export default function Desktop({
                 label={icon.label}
                 position={position}
                 selected={selected === icon.kind}
+                day={isPack(icon.kind) ? [packDay, SEASON_DAYS] : undefined}
                 onSelect={() => setSelected(icon.kind)}
                 onBlur={() => setSelected((cur) => (cur === icon.kind ? null : cur))}
-                onOpen={() => openWindow(icon.kind)}
+                onOpen={() => openTarget(icon.kind)}
+                onBin={() => toBin(icon.kind)}
+                asleep={icon.kind === 'chomp' && !found}
                 onMove={(dx, dy) =>
                   setMoved((all) => ({
                     ...all,
@@ -730,6 +1114,8 @@ export default function Desktop({
               />
             )
           })}
+
+          {PACK_TRIAL ? <PackSeason day={packDay} onDay={setPackDay} /> : null}
 
           <AnimatePresence>{windows.map(renderWindow)}</AnimatePresence>
 
@@ -741,11 +1127,46 @@ export default function Desktop({
             running={running}
             missionOpen={mission}
             messagesOpen={windows.some((w) => w.id === 'chat')}
+            vaultOpen={windows.some((w) => w.id === 'vault')}
             onAll={() => setMission((m) => !m)}
             onOpen={toggleApp}
             onMessages={() => toggleWindow('chat', () => openWindow('chat'))}
+            onVault={() => toggleWindow('vault', () => openWindow('vault'))}
           />
         </>
+      ) : null}
+
+      {forge ? (
+        <Forge
+          key={forge.replay ? 'replay' : 'make'}
+          replay={forge.replay}
+          onLand={() => openVault({ arrive: true })}
+          onClose={() => {
+            if (newcomer) skippedCard(newcomer, true)
+            setForge(null)
+          }}
+        />
+      ) : null}
+
+      {pack ? (
+        <Suspense fallback={null}>
+          <PackOpening
+            mode={pack === 'pack-tear' ? 'tear' : 'heat'}
+            contents="real"
+            season={LIVE_SEASON.number}
+            preview
+            onClose={() => {
+              setPack(null)
+              document.querySelector<HTMLElement>(`[data-desktop-item="${pack}"]`)?.focus({ preventScroll: true })
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {PackMock && booted ? (
+        <Suspense fallback={null}>
+          <PackMock onQuiet={() => openVault({ tab: 'season' })} />
+        </Suspense>
       ) : null}
 
       {menu ? <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} /> : null}
@@ -769,8 +1190,9 @@ export default function Desktop({
 
       <Boot image={live ? '' : paper.small} onDone={() => setBooted(true)} />
 
+      <ClickCombo />
       <Suspense fallback={null}>
-        <Cursor3D />
+        <Cursor3D ember={apexOn} />
       </Suspense>
     </div>
   )
@@ -804,6 +1226,7 @@ function iconFor(id: string, size: number): ReactNode {
         </svg>
       </span>
     )
+  if (isPack(id)) return <img src={PACK_ICONS[id]} alt="" width={size} height={size} style={{ objectFit: 'contain' }} />
   if (id === 'readme' || id === 'secret')
     return (
       <img
@@ -815,6 +1238,13 @@ function iconFor(id: string, size: number): ReactNode {
       />
     )
   if (id === 'docs') return <img src="/os/folder-front.svg" alt="" width={size} height={size / 2} />
+  if (id === 'chomp') return <ChompIcon size={size} />
+  if (id === 'vault')
+    return (
+      <span className={`os-win-tile os-vault-tile${size > 32 ? ' os-info-tile' : ''}`}>
+        <VaultIcon size={size > 32 ? 28 : 19} />
+      </span>
+    )
   return size > 32 ? (
     <span className="os-win-tile os-info-tile">
       <img src="/os/stake-icon.svg" alt="" width={20} height={22} />

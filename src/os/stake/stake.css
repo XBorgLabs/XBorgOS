@@ -1,0 +1,128 @@
+/* Stake, drawn with the Vault's pieces. */
+/* The scrollbar gets the gutter to itself. */
+.os-win-stake.is-native .os-win-body { padding: 0 12px 0 32px; }
+.st { height: 100%; padding: 0 20px 28px 0; }
+.st .vs-lead { max-width: none; margin-bottom: 18px; }
+.st .vs-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+.st-time { margin-bottom: 20px; }
+.st-time .vq-bar { display: block; width: 100%; max-width: none; }
+.st-time p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 8px 0 0; font-size: 13px; color: var(--os-ink-2); font-variant-numeric: tabular-nums; }
+
+.st-amount { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: 13px; color: var(--os-ink-2); }
+.st-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-weight: 500;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: text;
+  transition: background 0.15s;
+}
+.st-field:hover { background: rgba(255, 255, 255, 0.14); }
+.st-field:focus-within { background: rgba(133, 114, 252, 0.28); }
+.st-field:has([aria-invalid='true']) { background: rgba(255, 110, 90, 0.18); }
+.os .st-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  caret-color: #8572fc;
+}
+/* The prompt is smaller than a number, so the box takes its size and it stays
+   level with XBG. */
+.os .st-field input:placeholder-shown { height: 100%; font-weight: 500; font-size: 18px; letter-spacing: 0; }
+.os .st-field input::placeholder { color: rgba(255, 255, 255, 0.6); }
+.st-quick { display: flex; gap: 6px; margin-top: 8px; }
+.os .st-quick button { flex: 1; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.os .st-quick button:disabled { opacity: 0.4; cursor: default; }
+
+.st-go { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.os .st-go .os-wallet-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #0b0b0f;
+  background: #fff;
+}
+.os .st-go .os-wallet-pick.is-choice { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.os .st-go .os-wallet-pick:disabled { opacity: 0.5; }
+.st-row { display: flex; align-items: center; gap: 8px; }
+.st-row .vv-primary { flex: 1; }
+.os .st-row .vv-ghost { height: 40px; border-radius: 12px; }
+.st-note, .st-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--os-ink-2); }
+.st-note.is-bad { color: #ffb4a8; }
+.vs-boost + .st-text { margin-top: 10px; }
+
+.st-who { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; font-size: 13px; color: var(--os-ink-2); }
+.st-who .is-ok { color: #8fe3b0; }
+.st-wallets { display: flex; flex-wrap: wrap; gap: 6px; }
+.os .st-wallets button { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; color: var(--os-ink-2); background: rgba(255, 255, 255, 0.06); }
+.os .st-wallets button.is-on { color: #fff; background: rgba(255, 255, 255, 0.16); }
+
+.st-boosts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; margin: 0; padding: 0; list-style: none; }
+.st-boosts li { display: flex; align-items: center; gap: 14px; min-height: 54px; }
+.st-boost-n { flex: none; font-size: 13px; color: var(--os-ink-2); font-variant-numeric: tabular-nums; }
+.st-boosts .is-got .st-boost-n { padding: 4px 8px; border-radius: 8px; font-weight: 600; color: #fff; background: rgba(133, 114, 252, 0.4); }
+.os .st-more { margin-top: 14px; }
+
+.st-wait { display: grid; flex: 1; place-content: center; justify-items: center; gap: 14px; font-size: 14px; color: var(--os-ink-2); }
+.st-wait p { margin: 0; }
+.st-wait > span { display: flex; gap: 8px; }
+
+/* A link that leaves the site. */
+.os .st-out { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; white-space: nowrap; }
+.st-row .st-out { flex: 1; }
+.os-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.os-win-stake .os-win-bar { position: relative; }
+.st-panel { flex: 1; min-width: 0; min-height: 0; }
+
+.st-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.st-table th { padding: 0 0 8px; text-align: left; font-weight: 500; font-size: 13px; color: var(--os-ink-2); }
+.st-table td { height: 42px; padding: 0 12px 0 0; }
+.st-table td:first-child { width: 90px; color: var(--os-ink-2); }
+.st-table :is(th, td):nth-child(n + 3) { padding-right: 0; text-align: right; }
+.st-table .is-me td { font-weight: 600; color: #fff; background: rgba(133, 114, 252, 0.28); }
+.st-table .is-me td:first-child { padding-left: 12px; border-radius: 10px 0 0 10px; }
+.st-table .is-me td:last-child { padding-right: 12px; border-radius: 0 10px 10px 0; }
+.st-hold { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 140px; font-size: 14px; color: var(--os-ink-2); }
+.st-hold p { margin: 0; }
+
+.st-how { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.st-how li { display: flex; gap: 14px; padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.05); }
+.st-how .vs-todo-text { align-content: start; }
+.st-how .vs-todo-text span:last-child { line-height: 1.45; }
+.st-check .st-text { flex: 1; }
+.st-how-n { flex: none; font-weight: 700; font-size: 24px; line-height: 1; color: #a99bff; }
+.vs-box.st-check { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 14px 18px; }
+
+@media (max-width: 760px) {
+  .os-win-stake.is-native .os-win-body { padding: 0 6px 0 20px; }
+  .st { padding-right: 14px; }
+  .st .vs-pair { grid-template-columns: minmax(0, 1fr); }
+  .st-boosts, .st-how { grid-template-columns: minmax(0, 1fr); }
+  .os-win-stake .os-win-bar { flex-wrap: wrap; row-gap: 14px; }
+  .os-win-stake .vt-tab { padding: 0 6px; }
+  .st-table { font-size: 13px; }
+  .st-table td:first-child { width: 48px; }
+}

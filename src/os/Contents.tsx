@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import Shot from './Shot'
 import type { InfoRow, OsProduct, OsWallpaper } from './data'
-import { CLIENTS_INTRO, OS_CLIENTS, OS_STATS, OS_WALLPAPERS, README_LINES, SECRET_TEXT, STAKE_PAGE, STAKE_URL } from './data'
+import { CLIENTS_INTRO, OS_CLIENTS, OS_STATS, OS_WALLPAPERS, README_LINES, SECRET_TEXT } from './data'
 
 export function DiscoverButton({ product }: { product: OsProduct }) {
   return (
@@ -106,38 +106,6 @@ export function PreferencesContent({ value, onChange }: { value: string; onChang
           </button>
         ))}
       </div>
-    </div>
-  )
-}
-
-// Stake is the live rewards page from xborg.com, embedded.
-export function StakeContent() {
-  const [loaded, setLoaded] = useState(false)
-  const [slow, setSlow] = useState(false)
-  useEffect(() => {
-    const t = window.setTimeout(() => setSlow(true), 8000)
-    return () => window.clearTimeout(t)
-  }, [])
-  return (
-    <div className="os-stake">
-      <iframe
-        className={`os-stake-frame${loaded ? ' is-loaded' : ''}`}
-        src={STAKE_URL}
-        title="XBorg Stake"
-        allow="clipboard-write; web-share"
-        onLoad={() => setLoaded(true)}
-      />
-      {loaded ? null : (
-        <div className="os-stake-loading" role="status">
-          <span className="os-spinner" aria-hidden="true" />
-          <span>{slow ? 'Stake is taking a while to load.' : 'Loading Stake…'}</span>
-          {slow ? (
-            <a href={STAKE_PAGE} target="_blank" rel="noreferrer">
-              Open xborg.com/earn in a new tab
-            </a>
-          ) : null}
-        </div>
-      )}
     </div>
   )
 }

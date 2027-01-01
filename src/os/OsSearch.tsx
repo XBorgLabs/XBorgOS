@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ASK_PLACEHOLDER, searchAsk, type AskItem } from '../ask'
+import { track } from './vault/quests'
 import type { DockAppId } from '../components/Dock'
 import { IconArrow, IconBack, IconBubble, IconEarn, IconMark } from '../components/Icons'
 import { osProduct } from './data'
@@ -79,6 +80,7 @@ export default function OsSearch({ onOpenApp }: { onOpenApp: (app: DockAppId) =>
       onOpenApp(item.app)
     } else {
       setAnswer(item)
+      track('ask')
     }
   }
 

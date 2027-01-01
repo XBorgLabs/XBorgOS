@@ -1,8 +1,11 @@
 import { defineConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { execSync } from 'node:child_process'
+import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 // Short commit hash for "About this OS": Vercel's commit, else local git.
 function buildHash() {
@@ -45,8 +48,35 @@ const v2Redirect: Plugin = {
   },
 }
 
+// In dev, api/card.js and api/progress.js run here as they do on Vercel. Their database login comes
+// from .env.local, which git ignores and the browser never sees.
+const cardApi: Plugin = {
+  name: 'card-api',
+  configureServer(server) {
+    process.env.CARDS_DATABASE_URL ??= loadEnv('development', __dirname, 'CARDS_').CARDS_DATABASE_URL
+    for (const name of ['card', 'progress', 'earn']) server.middlewares.use(`/api/${name}`, async (req, res) => {
+      try {
+        const chunks: Buffer[] = []
+        for await (const c of req) chunks.push(c as Buffer)
+        // By its last change, so an edit shows without a restart.
+        const file = resolve(__dirname, `api/${name}.js`)
+        const api = (await import(`${pathToFileURL(file).href}?t=${statSync(file).mtimeMs}`)) as Record<string, (r: Request) => Promise<Response>>
+        const run = req.method === 'GET' || req.method === 'PUT' || req.method === 'POST' ? api[req.method] : null
+        const out = run
+          ? await run(new Request(`http://localhost/api/${name}${(req.url ?? '').replace(/^\/(?=\?|$)/, '')}`, { method: req.method, headers: { authorization: req.headers.authorization ?? '', 'content-length': String(req.headers['content-length'] ?? 0) }, body: req.method === 'GET' ? undefined : Buffer.concat(chunks) }))
+          : new Response(null, { status: 405 })
+        res.writeHead(out.status, Object.fromEntries(out.headers))
+        res.end(await out.text())
+      } catch {
+        res.writeHead(500)
+        res.end()
+      }
+    })
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), v2Redirect],
+  plugins: [react(), v2Redirect, cardApi],
   // Two sites in one build: the main one at / (src) and a copy at /V2
   // (src-v2, assets in public/V2) to try changes without touching /.
   build: {

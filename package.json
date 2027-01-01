@@ -14,6 +14,9 @@
     "fonts": "node scripts/download-fonts.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@noble/hashes": "^2.5.1",
+    "@paper-design/shaders-react": "0.0.84",
     "motion": "^12.23.12",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

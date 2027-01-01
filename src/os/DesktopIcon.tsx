@@ -1,6 +1,13 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { ChompFolder } from './chomp/ChompIcon'
+import packHeat from './pack/icon-heat.webp'
+import packTear from './pack/icon-tear.webp'
 
-export type DesktopItemKind = 'docs' | 'changelog' | 'readme' | 'secret'
+export type PackKind = 'pack-tear' | 'pack-heat'
+export type DesktopItemKind = 'docs' | 'changelog' | 'readme' | 'secret' | 'chomp' | PackKind
+
+export const PACK_ICONS: Record<PackKind, string> = { 'pack-tear': packTear, 'pack-heat': packHeat }
+export const isPack = (id: string): id is PackKind => id in PACK_ICONS
 
 type Sheet = { src: string; left: number; top: number; w: number; h: number; rotate: number; card?: boolean }
 
@@ -29,6 +36,9 @@ export default function DesktopIcon({
   onOpen,
   onMove,
   onBlur,
+  onBin,
+  asleep,
+  day,
 }: {
   kind: DesktopItemKind
   label: string
@@ -38,6 +48,11 @@ export default function DesktopIcon({
   onOpen: () => void
   onMove: (dx: number, dy: number) => void
   onBlur: () => void
+  onBin: () => void
+  // Chomp's folder, before anybody has found him.
+  asleep?: boolean
+  // Packs only: which day of the season it is, out of how many.
+  day?: [number, number]
 }) {
   const start = useRef<{ x: number; y: number; moved: boolean; t: number } | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -77,6 +92,10 @@ export default function DesktopIcon({
       e.preventDefault()
       onOpen()
     }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      onBin()
+    }
   }
 
   return (
@@ -86,6 +105,7 @@ export default function DesktopIcon({
       style={{ ...position, transform: `translate(${offset.x}px, ${offset.y}px)` }}
       aria-label={`Open ${label}`}
       data-desktop-item={kind}
+      data-asleep={asleep || undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -100,7 +120,16 @@ export default function DesktopIcon({
       onFocus={onSelect}
       onBlur={onBlur}
     >
-      {kind === 'readme' || kind === 'secret' ? (
+      {kind === 'chomp' ? (
+        <span className="os-file os-chomp-file" aria-hidden="true">
+          <ChompFolder />
+        </span>
+      ) : isPack(kind) ? (
+        <span className={`os-file os-pack-file${day && day[0] >= day[1] ? ' is-opened-up' : ''}`} aria-hidden="true">
+          <img src={PACK_ICONS[kind]} alt="" draggable={false} className={day && day[0] < day[1] ? 'is-locked' : undefined} />
+          {day && day[0] < day[1] ? <img src={PACK_ICONS[kind]} alt="" draggable={false} className="is-filled" style={{ clipPath: `inset(${100 - ((day[0] - 1) / (day[1] - 1)) * 100}% 0 0 0)` }} /> : null}
+        </span>
+      ) : kind === 'readme' || kind === 'secret' ? (
         <span className="os-file" aria-hidden="true">
           <span className="os-sheet-paper">
             <img src="/os/readme-file.svg" alt="" width={64} height={82} draggable={false} />
@@ -125,6 +154,7 @@ export default function DesktopIcon({
         </span>
       )}
       <span className="os-icon-label">{label}</span>
+      {day && day[0] < day[1] ? <span className="os-icon-day">Day {day[0]} of {day[1]}</span> : null}
     </button>
   )
 }

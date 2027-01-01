@@ -1,0 +1,204 @@
+/* The team's explainer: a small i between the two packs, and its card below. */
+.pks {
+  --pack-h: clamp(96px, 100vh - 590px, 148px);
+  position: absolute;
+  top: calc(356px + var(--pack-h) / 2 - 12px);
+  right: 162px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+}
+
+.os .pks-i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(10, 10, 14, 0.55);
+  color: #fff;
+  font: 600 13px/24px 'Geist', sans-serif;
+  text-align: center;
+  transition: background 0.15s;
+}
+
+/* Easier to hit than it looks. */
+.pks-i::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+
+.os .pks-i:hover,
+.os .pks-i[aria-expanded='true'] {
+  background: #8572fc;
+}
+
+.pks-card {
+  position: absolute;
+  top: calc(var(--pack-h) / 2 + 58px);
+  right: -128px;
+  width: 280px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #0e0e14;
+  color: #fff;
+  animation: pks-in 0.28s var(--os-ease) both;
+}
+
+@keyframes pks-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
+.pks-day {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #b4b4c0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pks-card h3 {
+  margin: 0;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+/* Room for the longest line, so the slider never moves under your hand. */
+.pks-note {
+  min-height: 63px;
+  margin: 4px 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #d3d3dc;
+}
+
+.pks-card input {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.pks-card input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #8572fc var(--k), rgba(255, 255, 255, 0.16) var(--k));
+}
+
+.pks-card input::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 50%;
+  appearance: none;
+  background: #fff;
+}
+
+.pks-card input::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #8572fc var(--k), rgba(255, 255, 255, 0.16) var(--k));
+}
+
+.pks-card input::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.os .pks-play {
+  width: 100%;
+  height: 38px;
+  margin-top: 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.1);
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.os .pks-play:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.pks :focus-visible {
+  outline: 2px solid #8572fc;
+  outline-offset: 3px;
+}
+
+/* A locked pack: grey, with its colour rising from the bottom. */
+.os-pack-file {
+  position: relative;
+}
+
+.os-pack-file .is-locked {
+  filter: grayscale(1) brightness(0.42);
+}
+
+.os-pack-file .is-filled {
+  position: absolute;
+  inset: 0;
+  filter: none;
+  transition: clip-path 0.3s var(--os-ease);
+}
+
+.os-pack-file.is-opened-up {
+  animation: pks-ready 0.7s var(--os-ease);
+}
+
+@keyframes pks-ready {
+  35% { transform: scale(1.1) rotate(-2deg); filter: brightness(1.5); }
+}
+
+.os-icon-day {
+  position: absolute;
+  bottom: -9px;
+  font-size: 12px;
+  color: var(--os-ink);
+  text-shadow: var(--os-text-shadow);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Over the dock and any window while it is open. */
+.pks:has(.pks-card) {
+  z-index: 200;
+}
+
+/* No room below the packs: beside them. */
+@media (min-width: 900px) and (max-height: 815px) {
+  .pks-card {
+    top: -90px;
+    right: 146px;
+  }
+}
+
+@media (max-width: 899px) {
+  .pks {
+    top: auto;
+    right: auto;
+    bottom: 306px;
+    left: calc(50% + 11px);
+  }
+  .pks-card {
+    top: auto;
+    right: auto;
+    bottom: 44px;
+    left: -128px;
+  }
+  .os-icon-day {
+    bottom: -18px;
+    font-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pks-card,
+  .os-pack-file.is-opened-up {
+    animation: none;
+  }
+}
