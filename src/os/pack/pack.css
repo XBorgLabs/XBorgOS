@@ -268,6 +268,85 @@
   bottom: 20px;
 }
 
+/* The pack as a file on the desktop, and a real card kept beside it. */
+.os .pk-icon {
+  position: absolute;
+  top: 392px;
+  right: 212px;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  width: 176px;
+  color: #fff;
+  text-shadow: var(--os-text-shadow);
+}
+
+.os .pk-icon[data-at='card'] {
+  right: auto;
+  left: 218px;
+  width: 166px;
+}
+
+.pk-icon-name {
+  margin-top: 12px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.pk-icon-said {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--os-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-file,
+.pk-kept {
+  position: relative;
+  display: block;
+  height: 156px;
+  transition: transform 0.3s var(--os-ease);
+}
+
+.pk-icon:hover .pk-file,
+.pk-icon:hover .pk-kept {
+  transform: translateY(-4px) rotate(-2deg);
+}
+
+.pk-file img,
+.pk-kept img {
+  display: block;
+  height: 100%;
+  filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.4));
+}
+
+.pk-file-empty {
+  filter: grayscale(1) brightness(0.42) !important;
+}
+
+.pk-file .pk-file-full {
+  position: absolute;
+  inset: 0;
+  transition: clip-path 1.2s var(--os-ease);
+}
+
+.pk-file.is-closing {
+  animation: pk-shake 0.32s linear infinite;
+}
+
+.pk-file.is-ready {
+  animation: pk-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes pk-shake {
+  25% { transform: rotate(-1.6deg); }
+  75% { transform: rotate(1.6deg); }
+}
+
+@keyframes pk-breathe {
+  50% { transform: translateY(-7px) scale(1.03); }
+}
+
 /* The mock's own switches: not part of the design. */
 .pk-bar {
   position: absolute;
@@ -316,7 +395,8 @@
 @media (prefers-reduced-motion: reduce) {
   .pk,
   .pk-say,
-  .os .pk-tag {
+  .os .pk-tag,
+  .pk-file.pk-file {
     animation: none;
   }
 }
